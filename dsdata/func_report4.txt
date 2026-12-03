@@ -1,0 +1,296 @@
+
+
+########## ItemType 枚举定义 ##########
+--- 行 2360 ---
+  2359|   }
+  2360|   ProtoType.MailItemType = {
+  2361|     AttaNo = 0,
+  2362|     AttaServer = 1,
+  2363|     AttaIdip = 2,
+  2364|     AttaTrade = 3,
+  2365|     AttaRank = 4
+  2366|   }
+  2367|   ProtoType.ClientKickOffStatus = {Unknown = 0, AnotherLogin = 1}
+  2368|   ProtoType.ClientType = {
+  2369|     Unknown = 0,
+  2370|     GameClient = 1,
+  2371|     GameServer = 2
+  2372|   }
+  2373|   ProtoType.NotifyType = {
+  2374|     FriendNone = 0,
+  2375|     FriendOnline = 1,
+  2376|     FriendOffline = 2,
+  2377|     FriendAdd = 3,
+  2378|     FriendDel = 4,
+  2379|     FriendChangeScene1 = 10,
+  2380|     FriendChangeScene2 = 11,
+  2381|     FriendChangeScene3 = 12,
+  2382|     FriendChangeScene4 = 13,
+  2383|     FriendChangeScene5 = 14,
+  2384|     FriendChangeScene6 = 15,
+--- 行 3191 ---
+  3190|   }
+  3191|   ProtoType.SerMailItemType = {
+  3192|     SerattaNo = 0,
+  3193|     SerattaServer = 1,
+  3194|     SerattaIdip = 2,
+  3195|     SerattaTrade = 3,
+  3196|     SerattaRank = 4
+  3197|   }
+  3198|   ProtoType.GuildMembersInfoPart = {
+  3199|     GuildPartNocode = 0,
+  3200|     GuildPartName = 1,
+  3201|     GuildPartLevel = 2,
+  3202|     GuildPartIconmd5 = 3,
+  3203|     GuildPartOuttime = 4
+  3204|   }
+  3205|   ProtoType.SerGuildPost = {
+  3206|     SerPostNocode = 0,
+  3207|     SerPostPresident = 1,
+  3208|     SerPostVicepresident = 2,
+  3209|     SerPostMember = 3,
+  3210|     SerPostPlayer = 4
+  3211|   }
+  3212|   ProtoType.EquipType = {
+  3213|     No = 0,
+  3214|     Weapon = 1,
+  3215|     Armor = 2
+--- 行 19834 ---
+ 19833|   self.manualFilterType = {species = 8121380, statusUnLock = 8121381}
+ 19834|   self.topIdItemType = {
+ 19835|     creatures = 1,
+ 19836|     foods = 2,
+ 19837|     equipment = 3,
+ 19838|     props = 4,
+ 19839|     eco = 5,
+ 19840|     production = 6,
+ 19841|     mount = 7,
+ 19842|     collection = 8,
+ 19843|     activity = 11,
+ 19844|     pets = 12
+ 19845|   }
+ 19846|   self.weaponStarIconIndexList = {
+ 19847|     1,
+ 19848|     3,
+ 19849|     5
+ 19850|   }
+ 19851|   self.CONFIG_TYPE = {
+ 19852|     Damage = "Damage",
+ 19853|     FitnessMaxUses = "FitnessMaxUses",
+ 19854|     WeaponFreshnessMaxUses = "WeaponFreshnessMaxUses",
+ 19855|     WeaponFuelMaxUses = "WeaponFuelMaxUses",
+ 19856|     EquipAbsorb = "EquipAbsorb",
+ 19857|     EquipCondition = "EquipCondition",
+ 19858|     FoodHealth = "FoodHealth",
+--- 行 133071 ---
+133070|   }
+133071|   BetweenUserWnd.betweenUserListItemType = {
+133072|     commonTextItem = 0,
+133073|     betweenPlayerItem = 1,
+133074|     betweenSelectedItem = 2,
+133075|     nameItem = 4
+133076|   }
+133077|   local controlBackBtnShow = {hide = 0, show = 1}
+133078|   local bubbleClickLocked = false
+133079|   local nameTxt
+133080|   local bNamePageConfirmBtn = false
+133081|   
+133082|   local function OnChangedNameTxt(self)
+133083|     if nameTxt.text ~= "" then
+133084|       bNamePageConfirmBtn = true
+133085|     else
+133086|       bNamePageConfirmBtn = false
+133087|     end
+133088|     if betweenUserList.numItems > 0 then
+133089|       for i = 0, betweenUserList.numItems - 1 do
+133090|         local item = betweenUserList:GetChildAt(i)
+133091|         if item:GetItemType() == BetweenUserWnd.betweenUserListItemType.nameItem then
+133092|           item.onClick:Call()
+133093|         end
+133094|       end
+133095|     end
+--- 行 153386 ---
+153385|   local GuildShopModel = require("Model.GuildShopModel")
+153386|   local ItemType = {
+153387|     ITEM = 0,
+153388|     WEAPON_PERK = 1,
+153389|     STRUCTURE = 2,
+153390|     FASHION = 3
+153391|   }
+153392|   local ItemTypeList = {
+153393|     [0] = ItemType.ITEM,
+153394|     [1] = ItemType.STRUCTURE,
+153395|     [2] = ItemType.WEAPON_PERK,
+153396|     [3] = ItemType.STRUCTURE,
+153397|     [4] = ItemType.WEAPON_PERK,
+153398|     [5] = ItemType.FASHION
+153399|   }
+153400|   
+153401|   function ShopWnd:SetItemShowIndex_Function(index)
+153402|     self.ui_item_show_c.selectedIndex = index
+153403|   end
+153404|   
+153405|   function ShopWnd:SetItemShowIndex(index)
+153406|     local Type = ItemTypeList[index]
+153407|     if self.LastItemType and self.LastItemType ~= Type then
+153408|       self.ui_fx:Play(index)
+153409|     else
+153410|       self:SetItemShowIndex_Function(index)
+--- 行 242130 ---
+242129|     local usefulItemList = {}
+242130|     local usefulItemType = {
+242131|       3,
+242132|       4,
+242133|       35
+242134|     }
+242135|     local equipBag = GameApp.Instance.GameData.Self.BagData:GetInventory(Bag_Type.Equipbag)
+242136|     local equipBagLst = equipBag.ItemLst
+242137|     for _, item in CSList(allItemList) do
+242138|       local itemConfig = ConfigManager.GetBy(GameConfig.item_global, ConfigField.Prefab, item.Prefab)
+242139|       if itemConfig then
+242140|         for k, v in pairs(usefulItemType) do
+242141|           if itemConfig.ItemType == v then
+242142|             local find = false
+242143|             for i = 1, #exception do
+242144|               if exception[i] == itemConfig.Prefab then
+242145|                 find = true
+242146|                 break
+242147|               end
+242148|             end
+242149|             for i = 0, equipBagLst.Count - 1 do
+242150|               if item.ItemObjId == equipBagLst[i].ItemObjId then
+242151|                 find = true
+242152|               end
+242153|             end
+242154|             if not find then
+
+
+########## FindItemByIndex 用法 ##########
+--- 行 51475 ---
+ 51473|   function Quite_list_Panel:SetArmorState()
+ 51474|     local equipBag = GameApp.Instance.GameData.Self.BagData:GetInventory(Bag_Type.Equipbag)
+ 51475|     local item = equipBag:FindItemByIndex(2)
+ 51476|     if item ~= nil and item.Prefab ~= nil then
+ 51477|       local config = itemModel.GetConfigByPrefab(item.Prefab)
+ 51478|       if config ~= nil and config.ItemType ~= 4 then
+ 51479|         item = nil
+--- 行 88493 ---
+ 88491|           if 0 < slotId then
+ 88492|             local equipBag = GameApp.Instance.GameData.Self.BagData:GetInventory(Bag_Type.Equipbag)
+ 88493|             local equipItem = equipBag:FindItemByIndex(slotId)
+ 88494|             if equipItem then
+ 88495|               self.replaceEquip = true
+ 88496|             end
+ 88497|           end
+--- 行 88999 ---
+ 88997|     end
+ 88998|     for slot = 1, 3 do
+ 88999|       local item = equipBag:FindItemByIndex(slot)
+ 89000|       local nowId = item == nil and 0 or item.ItemObjId
+ 89001|       if _nowEquipedItemsTemp[slot] ~= nowId then
+ 89002|         _lastEquipedItems[slot] = _nowEquipedItemsTemp[slot]
+ 89003|       end
+--- 行 102076 ---
+102074|           local bagData = GameApp.Instance.GameData.Self.BagData:GetInventory(item.Type)
+102075|           if bagData ~= nil then
+102076|             local bagitem = bagData:FindItemByIndex(item.Index)
+102077|             if bagitem ~= nil and item.ItemObjid == bagitem.ItemObjId and item.Num > bagitem.Num then
+102078|               GameApp.Instance:DispatchEvent(UI_Cmd.OnItemFlyToBag, string.isNullOrEmpty(item.IconName) and item.PrefabName or item.IconName)
+102079|               flyed = true
+102080|               ProfilerUtils.EndSample()
+--- 行 113057 ---
+113055|           local bagData = GameApp.Instance.GameData.Self.BagData:GetInventory(item.Type)
+113056|           if bagData ~= nil then
+113057|             local bagitem = bagData:FindItemByIndex(item.Index)
+113058|             if bagitem ~= nil and item.ItemObjid == bagitem.ItemObjId and item.Num > bagitem.Num then
+113059|               GameApp.Instance:DispatchEvent(UI_Cmd.OnItemFlyToBag, string.isNullOrEmpty(item.IconName) and item.PrefabName or item.IconName)
+113060|               flyed = true
+113061|               return true
+
+
+########## 装备槽相关函数 ##########
+--- 行 51420 ---
+ 51419|     local self, data = event.ListenerData, event.Data
+ 51420|     local index = 4 - data.EquipSlot
+ 51421|     local fxWrap = self["ui_fx_" .. index .. "_wrap"]
+ 51422|     if fxWrap ~= nil then
+ 51423|       if data.IsAdd then
+ 51424|         fxWrap.data = "Effect/1004/Prefabs/" .. data.EffectName .. ".prefab|0,0,0|1,1,1"
+ 51425|         fxWrap:LoadModelWithData()
+ 51426|       else
+ 51427|         fxWrap:RecycleModel()
+ 51428|       end
+ 51429|     end
+ 51430|   end
+ 51431|   
+--- 行 51473 ---
+ 51472|   
+ 51473|   function Quite_list_Panel:SetArmorState()
+ 51474|     local equipBag = GameApp.Instance.GameData.Self.BagData:GetInventory(Bag_Type.Equipbag)
+ 51475|     local item = equipBag:FindItemByIndex(2)
+ 51476|     if item ~= nil and item.Prefab ~= nil then
+ 51477|       local config = itemModel.GetConfigByPrefab(item.Prefab)
+ 51478|       if config ~= nil and config.ItemType ~= 4 then
+ 51479|         item = nil
+ 51480|       end
+ 51481|     end
+ 51482|     if item ~= nil and item.IsUseLeft and item.UseLeft < self.useLeftCondition then
+ 51483|       local prefab = item.Prefab
+ 51484|       local extraBag = GameApp.Instance.GameData.Self.BagData:GetInventory(Bag_Type.Inventorybag)
+--- 行 56004 ---
+ 56003|   
+ 56004|   function RoleInfoEquipmentItem:SetEquipment(data)
+ 56005|     for i = 0, data.EquipWeapon.Count - 1 do
+ 56006|       if data.EquipWeapon[i].Part == "hands" then
+ 56007|         self.ui_propsweapon_btn.ui_equiptype_icon.url = LoaderResources(data.EquipWeapon[i].Equip)
+ 56008|       elseif data.EquipWeapon[i].Part == "head" then
+ 56009|         self.ui_propshat_btn.ui_equiptype_icon.url = LoaderResources(data.EquipWeapon[i].Equip)
+ 56010|       elseif data.EquipWeapon[i].Part == "body" then
+ 56011|         self.ui_propsarmor_btn.ui_equiptype_icon.url = LoaderResources(data.EquipWeapon[i].Equip)
+ 56012|       end
+ 56013|     end
+ 56014|   end
+ 56015|   
+--- 行 60298 ---
+ 60297|   
+ 60298|   function ScreenInlayWnd:SetEquipInlayState(weaponId)
+ 60299|     local item = self.ui_filter_list:GetChildAt(2)
+ 60300|     item:SetEquipInlayState(weaponId)
+ 60301|   end
+ 60302|   
+ 60303|   local function OnReset(self)
+ 60304|     table.clear(self.inlayScreenData.quality)
+ 60305|     table.clear(self.inlayScreenData.locked)
+ 60306|     table.clear(self.inlayScreenData.itemsTemp)
+ 60307|     if bIsChat then
+ 60308|       self:SetDataWithoutLock(self.inlayScreenData, self.plugList)
+ 60309|       return
+--- 行 60300 ---
+ 60299|     local item = self.ui_filter_list:GetChildAt(2)
+ 60300|     item:SetEquipInlayState(weaponId)
+ 60301|   end
+ 60302|   
+ 60303|   local function OnReset(self)
+ 60304|     table.clear(self.inlayScreenData.quality)
+ 60305|     table.clear(self.inlayScreenData.locked)
+ 60306|     table.clear(self.inlayScreenData.itemsTemp)
+ 60307|     if bIsChat then
+ 60308|       self:SetDataWithoutLock(self.inlayScreenData, self.plugList)
+ 60309|       return
+ 60310|     end
+ 60311|     self:SetData(self.inlayScreenData, self.plugList)
+--- 行 68342 ---
+ 68341|   
+ 68342|   function item_icon_Panel:SetEquipType(type)
+ 68343|     self.ui_equiptype_c.selectedIndex = type - 1
+ 68344|     self.index = type
+ 68345|   end
+ 68346|   
+ 68347|   function item_icon_Panel:SetNPCData(id, num)
+ 68348|     self:ResetData()
+ 68349|     local config = GetTableConfigByID(GameConfig.item_global, id)
+ 68350|     if not config then
+ 68351|       return
+ 68352|     end
+ 68353|     self.ui_icontype_c.selectedIndex = 1
+  ...(more)

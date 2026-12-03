@@ -1,0 +1,232 @@
+=== 所有含 map 的模块 (57 个) ===
+  L80879   UI/Common/Components/MiniMapComPanelAuto
+  L80895   Model/MiniMapMarkModel
+  L81096   UI/Common/Components/MiniMapComPanel
+  L101274  UI/MiniMap/MiniMapWnd/MiniMapPathFindingHelper
+  L107863  UI/MainWnd/LeftTopMapWnd/LeftTopMapWndAuto
+  L107889  UI/MainWnd/LeftTopMapWnd/LeftTopMapWndView
+  L107956  UI/MainWnd/LeftTopMapWnd/LevelTitleHelper
+  L108043  UI/MainWnd/LeftTopMapWnd/LeftTopMapWnd
+  L113625  UI/MainWnd/Components/LeftMinimapCirclePanelAuto
+  L113637  UI/MainWnd/Components/LeftMinimapCirclePanel
+  L137858  UI/MiniMap/Components/MinimapAnimationItemAuto
+  L137872  UI/MiniMap/Components/MinimapAnimationItem
+  L137889  UI/MiniMap/Components/MinimapTaskItemAuto
+  L137903  UI/MiniMap/Components/MinimapTaskItem
+  L137968  UI/MiniMap/Components/MiniMapLeftItemAuto
+  L137981  UI/MiniMap/Components/MiniMapLeftItem
+  L138072  UI/MiniMap/Components/MarkSetFXItemAuto
+  L138082  UI/MiniMap/Components/MarkSetFXItem
+  L138180  UI/MiniMap/MiniMapWnd/MiniMapWndAuto
+  L138228  UI/MiniMap/MiniMapWnd/MiniMapWndView
+  L138288  UI/MiniMap/MiniMapWnd/MiniMapWnd
+  L138850  UI/MiniMap/Components/DHideProgressItemAuto
+  L138863  UI/MiniMap/Components/DHideProgressItem
+  L138881  UI/MiniMap/Components/MinimapPortalItemAuto
+  L138893  UI/MiniMap/Components/MinimapPortalItem
+  L139060  UI/MiniMap/Components/HomeBuildListItemAuto
+  L139076  UI/MiniMap/Components/HomeBuildListItem
+  L139239  UI/MiniMap/Components/MiniMapTipsPanelAuto
+  L139250  UI/MiniMap/Components/MiniMapTipsPanel
+  L139327  UI/MiniMap/Components/ProgressItemAuto
+  L139339  UI/MiniMap/Components/ProgressItem
+  L139354  UI/MiniMap/Components/MinimapIconItemAuto
+  L139369  UI/MiniMap/Components/MinimapIconItem
+  L140164  UI/MiniMap/Components/MinimapMarkPanelAuto
+  L140175  UI/MiniMap/Components/MinimapMarkPanel
+  L140178  UI/MiniMap/Components/MinimapMarkDragPanelAuto
+  L140196  UI/MiniMap/Components/MinimapMarkDragPanel
+  L140338  UI/MiniMap/Components/MinimapEventProItemAuto
+  L140348  UI/MiniMap/Components/MinimapEventProItem
+  L140351  UI/MiniMap/Components/MinimapPlayerItemAuto
+  L140367  UI/MiniMap/Components/MinimapPlayerItem
+  L140500  UI/MiniMap/Components/NewMiniMapMarkItemAuto
+  L140516  UI/MiniMap/Components/NewMiniMapMarkItem
+  L140579  UI/MiniMap/Components/NewMiniMapIconItemAuto
+  L140590  UI/MiniMap/Components/NewMiniMapIconItem
+  L141288  UI/MiniMap/MiniMapBinder
+  L275715  UI/PetsAdventure/Components/PetAdventureMapItemAuto
+  L275732  UI/PetsAdventure/Components/PetAdventureMapItem
+  L294264  UI/UGC/Components/LeftMinimapCirclePanelAuto
+  L294276  UI/UGC/Components/LeftMinimapCirclePanel
+  L294303  UI/UGC/UGCMiniMapWnd/UGCMiniMapWndAuto
+  L294325  UI/UGC/UGCMiniMapWnd/UGCMiniMapWndView
+  L294328  UI/UGC/UGCMiniMapWnd/UGCMiniMapWnd
+  L296763  UI/UGC/Components/mapItemAuto
+  L296781  UI/UGC/Components/mapItem
+  L296810  UI/UGC/Components/mapPanelAuto
+  L296820  UI/UGC/Components/mapPanel
+
+=== 关键标识符出现次数 ===
+  MiniMap          519
+  WorldMap         169
+  MapManager       40
+  MapPanel         8
+  MapWnd           204
+  MapMark          44
+  MapIcon          83
+  GetTile          3
+  MapPos           8
+  GetMiniMap       1
+  Minimap          339
+  Explore          24
+  fog              4
+  Fog              3
+
+=== 地图相关模块的函数清单 ===
+
+-- UI/Common/Components/MiniMapComPanelAuto  (行80879-80894)
+   函数: MiniMapComPanel:ctor
+
+-- Model/MiniMapMarkModel  (行80895-81095)
+   函数: self.GetMarkInfo, self.GetMarkCount, self.IsUseMark, self.ClearMark, ChangeMarkInfoToIcon, self.NeedShowLookingFx, self.NeedShowLookingFxById, self.ClearShowLookingFxFlag, AddOneMark, DelOneMark, On_Server_Map_Mark_Count, On_Server_Map_Mark_Notify, On_Server_Map_Mark_Rsp, On_Server_Map_Cancel_Mark_Req, self.SetShowMyFlag, ResetShowMyFlag
+
+-- UI/Common/Components/MiniMapComPanel  (行81096-81562)
+   函数: MiniMapComPanel:UpdateMiniMapPos, MiniMapComPanel:GetPlayerSelfPos, MiniMapComPanel:GetGlobalPosByWorld, MiniMapComPanel:ChangeMarkLayerVisible, MiniMapComPanel:UpdateMiniIconPos, GetLayer, AddPlayerFx, GetUIItemByType, SetMinimapIconScale, OnAddIcon, OnDeleteIcon, InitialIcons, UpdateIconRotation, SetRotation, SetMinimapScale, SetSize, ResetImages, MiniMapComPanel:AddNormalIconImage, MiniMapComPanel:ReturnNormalIconImage, MiniMapComPanel:GetIconByData, MiniMapComPanel:OnTouchMove, MiniMapComPanel:OnTouchEnd, MiniMapComPanel:Init, MiniMapComPanel:OnDestroy, MiniMapComPanel:StartDragMap, MiniMapComPanel:MoveToPos, MiniMapComPanel:AddFakeIcon, MiniMapComPanel:UpdateRiddleAndNotation, MiniMapComPanel:GetFinishNotationCount, MiniMapComPanel:NeedShowIcon
+
+-- UI/MiniMap/MiniMapWnd/MiniMapPathFindingHelper  (行101274-101410)
+   函数: RepairPathFindingComplete, UpgradePathFindingComplete, OnPathFindingCancle, helper.UpgradePathFind, helper.RepairPathFind, helper.RemovePathFinding, RemovePathFinding, Init
+
+-- UI/MainWnd/LeftTopMapWnd/LeftTopMapWndAuto  (行107863-107888)
+   函数: LeftTopMapWnd:contentInit
+
+-- UI/MainWnd/LeftTopMapWnd/LeftTopMapWndView  (行107889-107955)
+   函数: LeftTopMapWnd:ShowTaskIconOnBorder, LeftTopMapWnd:ShowPlayerIconOnBorder
+
+-- UI/MainWnd/LeftTopMapWnd/LevelTitleHelper  (行107956-108042)
+   函数: GetNpcperkWorld, GetTeamInfoWorldName, GetTrainWorldName, self.SetCurLevelTitle
+
+-- UI/MainWnd/LeftTopMapWnd/LeftTopMapWnd  (行108043-108656)
+   函数: UpdatePos, HandleTime, LeftTopMapWnd:DeleteHomeBuildBubble, LeftTopMapWnd:CreateHomeBuildBubble, RefreshMapHomeUpgradeBubble, AddMapHomeBuild, LeftTopMapWnd:AddMapHomeBuild, LeftTopMapWnd:DeleteHomeBuild, LeftTopMapWnd:RefreshMapHomeBuild, InitModules, LeftTopMapWnd:ActiveRotationView, LeftTopMapWnd:SetSmelter, LeftTopMapWnd:SetVertCanEat, OnRotationChange, OnPlayerPropAreatagChanged, OnPlayerPropAreatagChangedInit, LeftTopMapWnd:OnShown, ShowVisible, LeftTopMapWnd:OnUpdateFullScreenVisible, LeftTopMapWnd:OnHide, LeftTopMapWnd:OnButtonQuickClick, LeftTopMapWnd:OnClickGoalBtn, RefreshDataBack, UpdateSeasonIcon, OnUpdateHomeSetting, OnMinimapMarkCreateNewMark, OnHighLightOnce, LeftTopMapWnd:HighLightOnce, LeftTopMapWnd:OnInit, LeftTopMapWnd:OnDestroy, LeftTopMapWnd:ReGetNormalImg, test
+
+-- UI/MainWnd/Components/LeftMinimapCirclePanelAuto  (行113625-113636)
+   函数: LeftMinimapCirclePanel:ctor
+
+-- UI/MainWnd/Components/LeftMinimapCirclePanel  (行113637-113656)
+   函数: LeftMinimapCirclePanel:BindComAndTex, SetScale, LeftMinimapCirclePanel:OnInit
+
+-- UI/MiniMap/Components/MinimapAnimationItemAuto  (行137858-137871)
+   函数: MinimapAnimationItem:ctor
+
+-- UI/MiniMap/Components/MinimapAnimationItem  (行137872-137888)
+   函数: MinimapAnimationItem:SetData
+
+-- UI/MiniMap/Components/MinimapTaskItemAuto  (行137889-137902)
+   函数: MinimapTaskItem:ctor
+
+-- UI/MiniMap/Components/MinimapTaskItem  (行137903-137967)
+   函数: MinimapTaskItem:SetData, MinimapTaskItem:SetIconShow, MinimapTaskItem:OnDestroy, MinimapTaskItem:SetArrow, MinimapTaskItem:OnPoolReturn
+
+-- UI/MiniMap/Components/MiniMapLeftItemAuto  (行137968-137980)
+   函数: MiniMapLeftItem:ctor
+
+-- UI/MiniMap/Components/MiniMapLeftItem  (行137981-138071)
+   函数: this:UpdateShow, this:OnClick, leftFun, rightFun_Scene, rightFun_Wnd, this:OnInit
+
+-- UI/MiniMap/Components/MarkSetFXItemAuto  (行138072-138081)
+   函数: MarkSetFXItem:ctor
+
+-- UI/MiniMap/Components/MarkSetFXItem  (行138082-138179)
+   函数: SetFXPosAndState1, SetFXPosAndState2, MarkSetFXItem:SetData, SetMarkFX, OnParticleEnd, MarkSetFXItem:OnPoolGet, MarkSetFXItem:OnPoolReturn
+
+-- UI/MiniMap/MiniMapWnd/MiniMapWndAuto  (行138180-138227)
+   函数: MiniMapWnd:contentInit
+
+-- UI/MiniMap/MiniMapWnd/MiniMapWndView  (行138228-138287)
+   函数: MiniMapWnd:ShowTaskIconOnBorder, MiniMapWnd:ShowPlayerIconOnBorder
+
+-- UI/MiniMap/MiniMapWnd/MiniMapWnd  (行138288-138849)
+   函数: OnSetMinimapScale, CenterAndZoomMin, InitZoom, Zoom, SetScale, OnSliderTouchEnd, UpdatePos, InitGestures, OnMiniMapTouchMove, OnMiniMapTouchEnd, OnRotationChange, OnButtonQuickClick, PlayEffectCallBack, MiniMapWnd:HighlightPos, OnMoveToPos, RefreshHomeBuildItem, RefreshLeftItem, MiniMapWnd:RefreshCommonWroldBuild, MiniMapWnd:RefreshIndoorWorldBuild, MiniMapWnd:OnClickUpGradeBuildItem, OnMinimapMarkCountChanged, OnHideMarkBtnClick, OnClearMarkBtnClick, ClearMark, MiniMapWnd:MarkListTweenComplete, OnMarkListTweenComplete, OnDragBtnClick, OnShowMyFlagClicked, MiniMapWnd:OnCapterTaskUpdate, OnMinimapTouchBegin, OnServerArkPortalInfoNtf, OnHealthChanged, MiniMapWnd:OnInit, MiniMapWnd:UpdateTaskData, self.OnChapterTaskData, MiniMapWnd:OnShown, MiniMapWnd:OnHide, MiniMapWnd:OnDestroy, MiniMapWnd:TestPinchGesture, Test
+
+-- UI/MiniMap/Components/DHideProgressItemAuto  (行138850-138862)
+   函数: DHideProgressItem:ctor
+
+-- UI/MiniMap/Components/DHideProgressItem  (行138863-138880)
+   函数: DHideProgressItem:OnInit, DHideProgressItem:BindComponents, DHideProgressItem:OnDestroy, DHideProgressItem:OnPoolReturn
+
+-- UI/MiniMap/Components/MinimapPortalItemAuto  (行138881-138892)
+   函数: MinimapPortalItem:ctor
+
+-- UI/MiniMap/Components/MinimapPortalItem  (行138893-139059)
+   函数: MinimapPortalItem:SetData, ShowTipWnd, PortalTeleport, OnValueChanged, OnClick, OnDie_Reborn, MinimapPortalItem:OnInit
+
+-- UI/MiniMap/Components/HomeBuildListItemAuto  (行139060-139075)
+   函数: HomeBuildListItem:ctor
+
+-- UI/MiniMap/Components/HomeBuildListItem  (行139076-139238)
+   函数: IsBuildTimelimitActive, OnClickCallback, OnTipsBtnClick, SetBuildingInfo, HomeBuildListItem:SetHomeBuildingINfo, HomeBuildListItem:SetCommonBuildingInfo, HomeBuildListItem:SetIndoorBuildingInfo, HomeBuildListItem:OnInit, HomeBuildListItem:OnDestroy
+
+-- UI/MiniMap/Components/MiniMapTipsPanelAuto  (行139239-139249)
+   函数: MiniMapTipsPanel:ctor
+
+-- UI/MiniMap/Components/MiniMapTipsPanel  (行139250-139326)
+   函数: MiniMapTipsPanel:OnInit, MiniMapTipsPanel:ShowTips, MiniMapTipsPanel:GetTaskList, MiniMapTipsPanel:OnDestroy
+
+-- UI/MiniMap/Components/ProgressItemAuto  (行139327-139338)
+   函数: ProgressItem:ctor
+
+-- UI/MiniMap/Components/ProgressItem  (行139339-139353)
+   函数: ProgressItem:OnInit, ProgressItem:SetData, ProgressItem:OnDestroy
+
+-- UI/MiniMap/Components/MinimapIconItemAuto  (行139354-139368)
+   函数: MinimapIconItem:ctor
+
+-- UI/MiniMap/Components/MinimapIconItem  (行139369-140163)
+   函数: CreateMyMask, GetMyFxWrap, RecycleAllDynamic, ShowLookingFx, AddPlayerIcon, AddVistorIcon, AddDynamicIcon, AddRiddleIcon, IconTimeCountTick, AddTimeCountIcon, HoldProgressTick, AddHoldProgressIcon, AddArkPortalIcon, LockItemIntoScreenRect, LockItemIntoScreenCircle, CreateTaskIntoMini, CreateIconOnBorderRect, ShowTaskIconOnBorder, LockItemIntoScreen, ShowPlayerIconOnBorder, MinimapIconItem:PreProcessPosition, AddNormalTask, OnClose, OnClick, OnMarkItemClick, OnMinimapOpen, AddMarkTask, AddHideSeekIcon, MinimapIconItem:AddFX, MinimapIconItem:PostProcessPosition, AddHighLightFx, SetMarkFX, AddRoguelikeRoad, AddEventIcon, AddCloudIcon, AddHomeStructIcon, AddFeatureByCfg, MinimapIconItem:SetDescVisible, MinimapIconItem:HighlightFlag, MinimapIconItem:SetScale_, MinimapIconItem:SetData, MinimapIconItem:OnPoolGet, MinimapIconItem:OnPoolReturn
+
+-- UI/MiniMap/Components/MinimapMarkPanelAuto  (行140164-140174)
+   函数: MinimapMarkPanel:ctor
+
+-- UI/MiniMap/Components/MinimapMarkDragPanelAuto  (行140178-140195)
+   函数: MinimapMarkDragPanel:ctor
+
+-- UI/MiniMap/Components/MinimapMarkDragPanel  (行140196-140337)
+   函数: PreventDefault, GetPositionByWorldPos, OnSetMinimapScale, OnMinimapSelectMark, OnInputChanged, OnMarkBtnClick, MinimapMarkDragPanel:SetData, MinimapMarkDragPanel:ClearData, MinimapMarkDragPanel:SetMapCom, MinimapMarkDragPanel:OnInit
+
+-- UI/MiniMap/Components/MinimapEventProItemAuto  (行140338-140347)
+   函数: MinimapEventProItem:ctor
+
+-- UI/MiniMap/Components/MinimapPlayerItemAuto  (行140351-140366)
+   函数: MinimapPlayerItem:ctor
+
+-- UI/MiniMap/Components/MinimapPlayerItem  (行140367-140499)
+   函数: SetPlayerHead, SetRoleIcon, MinimapPlayerItem:GhostIconSwitch, MinimapPlayerItem:OnInit, MinimapPlayerItem:SetData, MinimapPlayerItem:SetArrow, MinimapPlayerItem:SetVistor
+
+-- UI/MiniMap/Components/NewMiniMapMarkItemAuto  (行140500-140515)
+   函数: NewMiniMapMarkItem:ctor
+
+-- UI/MiniMap/Components/NewMiniMapMarkItem  (行140516-140578)
+   函数: NewMiniMapMarkItem:SetCount, NewMiniMapMarkItem:SetData, NewMiniMapMarkItem:SetDragCom, OnMinimapUnSelectMark, OnMinimapMarkCountChanged, OnMarkItemClick, OnMarkItemDragStart, NewMiniMapMarkItem:ItemInit
+
+-- UI/MiniMap/Components/NewMiniMapIconItemAuto  (行140579-140589)
+   函数: NewMiniMapIconItem:ctor
+
+-- UI/MiniMap/Components/NewMiniMapIconItem  (行140590-141287)
+   函数: CreateMyMask, GetMyFxWrap, RecycleAllDynamic, ShowLookingFx, AddPlayerIcon, AddVistorIcon, AddDynamicIcon, AddRiddleIcon, AddArkPortalIcon, LockItemIntoScreenRect, LockItemIntoScreenCircle, CreateTaskIntoMini, CreateIconOnBorderRect, ShowTaskIconOnBorder, LockItemIntoScreen, ShowPlayerIconOnBorder, AddNormalTask, OnClose, OnClick, OnMarkItemClick, OnMinimapOpen, NewMiniMapIconItem:PreProcessPosition, AddMarkTask, AddHideSeekIcon, NewMiniMapIconItem:AddFX, NewMiniMapIconItem:PostProcessPosition, AddHighLightFx, SetMarkFX, AddRoguelikeRoad, AddEventIcon, AddCloudIcon, AddHomeStructIcon, AddFeatureByCfg, NewMiniMapIconItem:HighlightFlag, NewMiniMapIconItem:SetScale_, NewMiniMapIconItem:SetData, NewMiniMapIconItem:OnPoolGet, NewMiniMapIconItem:OnPoolReturn, NewMiniMapIconItem:OnInit, NewMiniMapIconItem:BindComponents, NewMiniMapIconItem:OnDestroy
+
+-- UI/PetsAdventure/Components/PetAdventureMapItemAuto  (行275715-275731)
+   函数: PetAdventureMapItem:ctor
+
+-- UI/PetsAdventure/Components/PetAdventureMapItem  (行275732-275829)
+   函数: PetAdventureMapItem.IsPetMapCanGo, RefreshGoBtnRedDot, PetAdventureMapItem:SetData, OpenWindowPetAdventureWnd, OnGo, RenderLoot, PetAdventureMapItem:OnInit, PetAdventureMapItem:OnPoolReturn
+
+-- UI/UGC/Components/LeftMinimapCirclePanelAuto  (行294264-294275)
+   函数: LeftMinimapCirclePanel:ctor
+
+-- UI/UGC/Components/LeftMinimapCirclePanel  (行294276-294302)
+   函数: SetScale, LeftMinimapCirclePanel:OnInit, LeftMinimapCirclePanel:BindComponents, LeftMinimapCirclePanel:OnDestroy, LeftMinimapCirclePanel:BindComAndTex
+
+-- UI/UGC/UGCMiniMapWnd/UGCMiniMapWndAuto  (行294303-294324)
+   函数: UGCMiniMapWnd:contentInit
+
+-- UI/UGC/UGCMiniMapWnd/UGCMiniMapWnd  (行294328-294481)
+   函数: UpdateMiniMapPanelPos, UGCMiniMapWnd:OnInit, UGCMiniMapWnd:BindComponents, UGCMiniMapWnd:InitZoom, UGCMiniMapWnd:InitDirection, UGCMiniMapWnd:InitClose, UGCMiniMapWnd:OnShown, UGCMiniMapWnd:InitClickJump, UGCMiniMapWnd:OnHide, UGCMiniMapWnd:OnDestroy
+
+-- UI/UGC/Components/mapItemAuto  (行296763-296780)
+   函数: mapItem:ctor
+
+-- UI/UGC/Components/mapItem  (行296781-296809)
+   函数: mapItem:BindViewClickEffect, mapItem:SetData, mapItem:AddEvent, mapItem:OnInit
+
+-- UI/UGC/Components/mapPanelAuto  (行296810-296819)
+   函数: mapPanel:ctor

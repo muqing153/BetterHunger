@@ -1,0 +1,20 @@
+{
+    "logs": [
+        {
+            "outputFile": "com.ya.amulet.app-mergeDebugResources-31:/values-v34/values-v34.xml",
+            "map": [
+                {
+                    "source": "C:\\Users\\19669\\.gradle\\caches\\9.6.1\\transforms\\dde4f14f183976b435b2c32a7b925dc1\\transformed\\material3\\res\\values-v34\\values-v34.xml",
+                    "from": {
+                        "startLines": "2,47",
+                        "startColumns": "4,4",
+                        "startOffsets": "55,4020",
+                        "endLines": "46,91",
+                        "endColumns": "12,12",
+                        "endOffsets": "4015,8006"
+                    }
+                }
+            ]
+        }
+    ]
+}

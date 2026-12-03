@@ -1,0 +1,154 @@
+
+
+########## ActionUseItem 定义 ##########
+
+
+########## 耐久上限字段 ##########
+--- 行 16836 ---
+ 16834|       self.nickName[prefab] = self.petInfo[prefab].PetsName
+ 16835|     end
+ 16836|     self.maxSkin[prefab] = data.IsUseMaxskin
+ 16837|     local chatManager = CS.ChatManager.GetInstance()
+ 16838|     if self.intimacy[prefab] ~= nil and self.intimacy[prefab] < data.Intimacy then
+ 16839|       local toast = {
+ 16840|         [1] = 30000066,
+ 16841|         [3] = 30000067,
+--- 行 64483 ---
+ 64481|       return
+ 64482|     end
+ 64483|     local skin = data.IsUseMaxskin and petsModel.maxSkinBuild[prefab] or data.Skin
+ 64484|     local itemGobalId = petsModel.GetPetSkinItemGlobalId(prefab, skin)
+ 64485|     local itemConfig = globalItemModel.GetConfigById(itemGobalId)
+ 64486|     if itemConfig ~= nil then
+ 64487|       self.ui_pet_icon.url = LoaderResources(itemConfig.Icon)
+ 64488|     end
+--- 行 156876 ---
+156874|     local unlock = RecipeModule.CheckHomeBuildUnlocked(self.recipe.Name)
+156875|     local useNumber = self.recipe.NumberOfBuildings
+156876|     local useMax, nextProsperity, nextUseMax = RecipeModule.GetUpperLimitOfHomeBuildings(self.recipe.Name)
+156877|     local canBuild = useNumber < useMax
+156878|     local nextProsperityLock = nextUseMax and not canBuild
+156879|     if not unlock then
+156880|       self.ui_buildstate_c.selectedIndex = 2
+156881|       self.ui_lock_list:RemoveChildrenToPool()
+--- 行 156878 ---
+156876|     local useMax, nextProsperity, nextUseMax = RecipeModule.GetUpperLimitOfHomeBuildings(self.recipe.Name)
+156877|     local canBuild = useNumber < useMax
+156878|     local nextProsperityLock = nextUseMax and not canBuild
+156879|     if not unlock then
+156880|       self.ui_buildstate_c.selectedIndex = 2
+156881|       self.ui_lock_list:RemoveChildrenToPool()
+156882|       local ir = self.ui_lock_list:AddItemFromPool()
+156883|       local data = {}
+--- 行 157060 ---
+157058|   end
+157059|   
+157060|   function RecipeHomeBuildPanel:GetBuildUseText(buildUse, buildUseMax)
+157061|     local color = buildUseMax <= buildUse and "#cd4f4f" or "#2a1409"
+157062|     return "[color=" .. color .. "]" .. buildUse .. "/" .. buildUseMax .. "[/color]"
+157063|   end
+157064|   
+157065|   function RecipeHomeBuildPanel:RefreshProsperityUI()
+--- 行 157061 ---
+157059|   
+157060|   function RecipeHomeBuildPanel:GetBuildUseText(buildUse, buildUseMax)
+157061|     local color = buildUseMax <= buildUse and "#cd4f4f" or "#2a1409"
+157062|     return "[color=" .. color .. "]" .. buildUse .. "/" .. buildUseMax .. "[/color]"
+157063|   end
+157064|   
+157065|   function RecipeHomeBuildPanel:RefreshProsperityUI()
+157066|     local buildingsConfig = self.recipe.BuildingsConfig
+--- 行 157062 ---
+157060|   function RecipeHomeBuildPanel:GetBuildUseText(buildUse, buildUseMax)
+157061|     local color = buildUseMax <= buildUse and "#cd4f4f" or "#2a1409"
+157062|     return "[color=" .. color .. "]" .. buildUse .. "/" .. buildUseMax .. "[/color]"
+157063|   end
+157064|   
+157065|   function RecipeHomeBuildPanel:RefreshProsperityUI()
+157066|     local buildingsConfig = self.recipe.BuildingsConfig
+157067|     if buildingsConfig.Prosperity > 0 then
+--- 行 183161 ---
+183159|         return
+183160|       end
+183161|       local skin = petObj.IsUseMaxskin and petsModel.maxSkinBuild[petObj.Prefab] or petObj.Skin
+183162|       local commonTip = GRoot.inst:ShowPopup("ui://Common/CommonItemTipPanel")
+183163|       local gConfig = globalItemModel.GetConfigByPrefab(petObj.Prefab)
+183164|       commonTip:SetPetGeneTips(gConfig, petObj.Level, petObj.Breakthrough, skin, nil)
+183165|       ui:Location(commonTip)
+183166|     end
+--- 行 183374 ---
+183372|     if hasPet then
+183373|       self.ui_petBtn.visible = true
+183374|       local skin = petObj.IsUseMaxSkin and petsModel.maxSkinBuild[petObj.Prefab] or petObj.Skin
+183375|       local pos = Vector3(46, -63, 0)
+183376|       local scale = Vector3(40, 40, 40)
+183377|       LoadPetAvatar(petObj.Prefab, skin, self.ui_pets, pos, scale, nil, nil, petObj.IsUseMaxSkin)
+183378|     end
+183379|   end
+--- 行 183377 ---
+183375|       local pos = Vector3(46, -63, 0)
+183376|       local scale = Vector3(40, 40, 40)
+183377|       LoadPetAvatar(petObj.Prefab, skin, self.ui_pets, pos, scale, nil, nil, petObj.IsUseMaxSkin)
+183378|     end
+183379|   end
+183380|   
+183381|   function TeamMemberItem:IsComplianceChildren()
+183382|     return CS.PlatformManager.Instance:IsComplianceChildrenCanEnterGame()
+  ...(more)
+
+
+########## 加燃料动作调用 ##########
+--- 行 2149 ---
+  2147|     Addmagicfuel = 177,
+  2148|     Addburnablefuel = 178,
+  2149|     Addnightmarefuel = 179,
+  2150|     Addonemanbandfuel = 180,
+  2151|     Addchemicalfuel = 181,
+  2152|     Addwormlightfuel = 182,
+  2153|     Addrocstatuefuel = 183,
+  2154|     Addthunderfuel = 184,
+  2155|     Addcavefuel = 185,
+  2156|     Fireunionshow = 186,
+  2157|     Dregsing = 187,
+  2158|     PourWater = 189,
+--- 行 2966 ---
+  2964|     GameActionLigth = 21,
+  2965|     GameActionUnderAttack = 22,
+  2966|     GameActionAddFuel = 23,
+  2967|     GameActionDeath = 24,
+  2968|     GameActionReborn = 25,
+  2969|     GameActionHammer = 27,
+  2970|     GameActionStore = 28,
+  2971|     GameActionPlant = 29,
+  2972|     GameActionRefuse = 30,
+  2973|     GameActionOpen = 31,
+  2974|     GameActionClose = 32,
+  2975|     GameActionNet = 33,
+
+
+########## ClientUseItemReq 发送 ##########
+--- 行 3658 ---
+  3654|     ClientJumpSceneReq = 11,
+  3655|     ClientPlayActionReq = 12,
+  3656|     ClientChatNtf = 13,
+  3657|     ClientExtraBagDelReq = 14,
+  3658|     ClientUseItemReq = 15,
+  3659|     ClientManufactureReq = 16,
+  3660|     ClientManufactureInstanceReq = 17,
+  3661|     ClientHoldUpReq = 18,
+  3662|     ClientEquipOperatorReq = 19,
+  3663|     ClientItemSwapPosReq = 20,
+--- 行 73620 ---
+ 73616|   local playActionReq = Starve.Client_Play_Action_Req()
+ 73617|   
+ 73618|   function self.ActionEat(itemId)
+ 73619|     useItemReq.ObjId, useItemReq.Index = itemId, 1
+ 73620|     SendNetMsg(ClientMessageID.ClientUseItemReq, useItemReq)
+ 73621|   end
+ 73622|   
+ 73623|   function self.ActionCook(itemId, fireId)
+ 73624|     playActionReq.TargetObjId, playActionReq.CondItemObjId = fireId, itemId
+ 73625|     playActionReq.ActionType = Starve.Com_Actions.Cook
+
+
+########## 对目标加燃料 ##########

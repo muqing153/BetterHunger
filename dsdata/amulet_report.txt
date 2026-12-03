@@ -1,0 +1,25 @@
+===== STRINGS.NAMES.* 中含“护符”的条目 =====
+
+===== 全文中含“磨”字的片段 =====
+  ... a spice."\n\nmsgstr "我可以把它磨碎了做香料。"\n\n\n\n#. STRINGS.CH
+  ...hygiene!"\n\nmsgstr "绑在棍子上的磨利的石头。为了个人卫生！"\n\n\n\n#. STRI
+  ...rope burn!"\n\nmsgstr "啊，绳子磨的我手好疼！"\n\n\n\n#. STRINGS.CH
+  ...toy, Woby!"\n\nmsgstr "那个不是磨牙玩具，沃比！"\n\n\n\n#. STRINGS.C
+  ... a spice."\n\nmsgstr "我可以把它磨碎了做香料。"\n\n\n\n#. STRINGS.CH
+  ...oy..."\n\nmsgstr "希望沃比别以为它是磨牙玩具……"\n\n\n\n#. STRINGS.CHA
+  ...oy..."\n\nmsgstr "希望沃比别以为它是磨牙玩具……"\n\n\n\n#. STRINGS.CHA
+  ...oy..."\n\nmsgstr "希望沃比别以为它是磨牙玩具……"\n\n\n\n#. STRINGS.CHA
+  ...oy..."\n\nmsgstr "希望沃比别以为它是磨牙玩具……"\n\n\n\n#. STRINGS.CHA
+  ...oy..."\n\nmsgstr "希望沃比别以为它是磨牙玩具……"\n\n\n\n#. STRINGS.CHA
+  ...oy..."\n\nmsgstr "希望沃比别以为它是磨牙玩具……"\n\n\n\n#. STRINGS.CHA
+  ...oy..."\n\nmsgstr "希望沃比别以为它是磨牙玩具……"\n\n\n\n#. STRINGS.CHA
+  ...oy..."\n\nmsgstr "希望沃比别以为它是磨牙玩具……"\n\n\n\n#. STRINGS.CHA
+  ...oy..."\n\nmsgstr "希望沃比别以为它是磨牙玩具……"\n\n\n\n#. STRINGS.CHA
+  ...olished."\n\nmsgstr "它被精心地打磨过。"\n\n\n\n#. STRINGS.CHARAC
+  ... a spice."\n\nmsgstr "我可以把它磨碎了做香料。"\n\n\n\n#. STRINGS.CH
+  ...g these."\n\nmsgstr "啊哈！我就琢磨着应该有人做这种东西了。"\n\n\n\n#. STRI
+  ...g these."\n\nmsgstr "啊哈！我就琢磨着应该有人做这种东西了。"\n\n\n\n#. STRI
+  ...g these."\n\nmsgstr "啊哈！我就琢磨着应该有人做这种东西了。"\n\n\n\n#. STRI
+  ...g these."\n\nmsgstr "啊哈！我就琢磨着应该有人做这种东西了。"\n\n\n\n#. STRI
+
+===== 所有 NAMES 中 msgid 含 amulet 的 =====

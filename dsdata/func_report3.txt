@@ -1,0 +1,125 @@
+=== GetInventory(Bag_Type.X) 调用统计 ===
+  HomeDepository   67
+  Inventorybag     16
+  PetBag           14
+  Equipbag         13
+  Extrabag         10
+  HomeResource     8
+  HomeFood         7
+  Activeitembag    1
+  Taskbag          1
+
+=== FindItemEquip 调用（去重前5） ===
+  bagData:FindItemEquip("greenamulet")
+  bagData:FindItemEquip(v.Name)
+
+=== FindItem 调用（去重前5） ===
+  bagData:FindItem(config.Prefab)
+  bagData:FindItem(prefab)
+  BagData:FindItem(prefab)
+  bagData:FindItem(tempData.Prefab)
+  bagData:FindItem(v.name)
+  container:FindItem(commonItemTipModel.interactData)
+
+=== FindItemNum 调用（去重前5） ===
+  bagData:FindItemNum(config.Prefab)
+  BagData:FindItemNum(itemConf.Prefab, true)
+  container:FindItemNum(prefab)
+  BagData:FindItemNum(currentTarget.id)
+  bag1:FindItemNum(requireConfig.Prefab)
+  bagExtra:FindItemNum(requireConfig.Prefab)
+
+=== FindItemInWarehouse 调用（去重前5） ===
+  bagData:FindItemInWarehouse(config.Prefab)
+  bagData:FindItemInWarehouse(prefab)
+  bagData:FindItemInWarehouse(tempData.Prefab)
+  BagData:FindItemInWarehouse(prefab)
+  BagData:FindItemInWarehouse(requireConfig.Prefab)
+  bagData:FindItemInWarehouse(itemGlobal.Prefab)
+
+=== GetAllInventoryItem 调用（去重前5） ===
+  BagData:GetAllInventoryItem(itemObjId)
+  BagData:GetAllInventoryItem(itemId)
+  BagData:GetAllInventoryItem(self.theItemObjId)
+  BagData:GetAllInventoryItem(beItemId)
+  BagData:GetAllInventoryItem(self.layupItemId)
+
+=== inventoryData / ItemLst 元素字段访问样本 ===
+  .Id : 414
+  .ID : 345
+  .Prefab : 208
+  .Count : 106
+  .Index : 105
+  .GlobalItemID : 44
+  .ItemType : 18
+  .Pos : 8
+  .Uid : 6
+  .Slot : 4
+
+=== Equipbag 使用上下文 ===
+--- 行 2326 ---
+  2324|     Inventorybag = 1,
+  2325|     Activeitembag = 2,
+  2326|     Equipbag = 3,
+  2327|     Extrabag = 4,
+  2328|     Container = 5,
+  2329|     HomeDepository = 6,
+  2330|     Taskbag = 7,
+  2331|     GlobalitemBag = 8,
+  2332|     PetBag = 9,
+  2333|     HomeResource = 10,
+--- 行 21307 ---
+ 21305|     local globalItemModel = require("Model.GlobalItemModel")
+ 21306|     local config = globalItemModel.GetConfigById(nameId)
+ 21307|     local bagData = GameApp.Instance.GameData.Self.BagData:GetInventory(Bag_Type.Equipbag)
+ 21308|     return bagData:FindItemNum(config.Prefab)
+ 21309|   end
+ 21310|   
+ 21311|   function self.GetNPCGifts(npcId)
+ 21312|     local giftsList = {}
+ 21313|     giftsList.haveGift = false
+ 21314|     for k, v in pairs(npcgift) do
+--- 行 37559 ---
+ 37557|     self.beforeDeathEquip = {}
+ 37558|     if die then
+ 37559|       local equipList = GameApp.Instance.GameData.Self.BagData:GetInventory(Bag_Type.Equipbag).ItemLst
+ 37560|       for i = 0, equipList.Count - 1 do
+ 37561|         local equipData = {
+ 37562|           Prefab = equipList[i].Prefab,
+ 37563|           IconName = equipList[i].IconName
+ 37564|         }
+ 37565|         table.insert(self.beforeDeathEquip, equipData)
+ 37566|       end
+--- 行 41193 ---
+ 41191|       
+ 41192|       ItemValueCheck(bagData:GetInventory(Bag_Type.Inventorybag).ItemLst)
+ 41193|       ItemValueCheck(bagData:GetInventory(Bag_Type.Equipbag).ItemLst)
+ 41194|       ItemValueCheck(bagData:GetInventory(Bag_Type.PetBag).ItemLst)
+ 41195|       ItemValueCheck(bagData:GetInventory(Bag_Type.Extrabag).ItemLst)
+ 41196|       local rlCheckConfig = GetTableConfigByID(GameConfig.roguelike_check, levelNum)
+ 41197|       local propData = GameApp.Instance.UnitManager.Self.Data.Prop
+ 41198|       local healthValue = propData:GetPropUint(Starve.ValueType.PropHealthCurrent) * rlCheckConfig.LifeValue
+ 41199|       local hungerValue = propData:GetPropUint(Starve.ValueType.PropHungerCurrent) * rlCheckConfig.HungerValue
+ 41200|       local sanValue = propData:GetPropUint(Starve.ValueType.PropSanityCurrent) * rlCheckConfig.SanValue
+--- 行 51474 ---
+ 51472|   
+ 51473|   function Quite_list_Panel:SetArmorState()
+ 51474|     local equipBag = GameApp.Instance.GameData.Self.BagData:GetInventory(Bag_Type.Equipbag)
+ 51475|     local item = equipBag:FindItemByIndex(2)
+ 51476|     if item ~= nil and item.Prefab ~= nil then
+ 51477|       local config = itemModel.GetConfigByPrefab(item.Prefab)
+ 51478|       if config ~= nil and config.ItemType ~= 4 then
+ 51479|         item = nil
+ 51480|       end
+ 51481|     end
+--- 行 68138 ---
+ 68136|     self.ui_weapon_use_c.selectedIndex = 0
+ 68137|     self.ui_mountUseItem_c.selectedIndex = 0
+ 68138|     if type == Bag_Type.Equipbag then
+ 68139|       self.ui_icontype_c.selectedIndex = 2
+ 68140|     else
+ 68141|       self.ui_icontype_c.selectedIndex = 0
+ 68142|     end
+ 68143|     local container = GameApp.Instance.UnitManager:GetUnitByObjId(ownerId)
+ 68144|     if not UnitBase.IsDestroyed(container) then
+ 68145|       local prefab = container.Data.Prefab

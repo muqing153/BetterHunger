@@ -1,0 +1,8 @@
+com.ya.amulet
+drawable ic_check
+drawable ic_error
+drawable ic_export
+drawable ic_import
+drawable ic_sync
+string app_name
+style Theme_YA

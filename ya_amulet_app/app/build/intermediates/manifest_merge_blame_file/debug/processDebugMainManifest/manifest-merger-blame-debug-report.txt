@@ -1,0 +1,167 @@
+1<?xml version="1.0" encoding="utf-8"?>
+2<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+3    package="com.ya.amulet"
+4    android:versionCode="1"
+5    android:versionName="1.0" >
+6
+7    <uses-sdk
+7-->INJECTED
+8        android:minSdkVersion="26"
+8-->INJECTED
+9        android:targetSdkVersion="37" />
+9-->INJECTED
+10
+11    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+11-->C:\Users\19669\ya_amulet_app\app\src\main\AndroidManifest.xml:4:5-78
+11-->C:\Users\19669\ya_amulet_app\app\src\main\AndroidManifest.xml:4:22-75
+12    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+12-->C:\Users\19669\ya_amulet_app\app\src\main\AndroidManifest.xml:5:5-77
+12-->C:\Users\19669\ya_amulet_app\app\src\main\AndroidManifest.xml:5:22-74
+13    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+13-->C:\Users\19669\ya_amulet_app\app\src\main\AndroidManifest.xml:6:5-89
+13-->C:\Users\19669\ya_amulet_app\app\src\main\AndroidManifest.xml:6:22-86
+14    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+14-->C:\Users\19669\ya_amulet_app\app\src\main\AndroidManifest.xml:7:5-77
+14-->C:\Users\19669\ya_amulet_app\app\src\main\AndroidManifest.xml:7:22-74
+15
+16    <permission
+16-->[androidx.core:core:1.19.0] C:\Users\19669\.gradle\caches\9.6.1\transforms\1dbf559803a07d325a54cbe938ae8c29\transformed\core-1.19.0\AndroidManifest.xml:22:5-24:47
+17        android:name="com.ya.amulet.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+17-->[androidx.core:core:1.19.0] C:\Users\19669\.gradle\caches\9.6.1\transforms\1dbf559803a07d325a54cbe938ae8c29\transformed\core-1.19.0\AndroidManifest.xml:23:9-81
+18        android:protectionLevel="signature" />
+18-->[androidx.core:core:1.19.0] C:\Users\19669\.gradle\caches\9.6.1\transforms\1dbf559803a07d325a54cbe938ae8c29\transformed\core-1.19.0\AndroidManifest.xml:24:9-44
+19
+20    <uses-permission android:name="com.ya.amulet.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" />
+20-->[androidx.core:core:1.19.0] C:\Users\19669\.gradle\caches\9.6.1\transforms\1dbf559803a07d325a54cbe938ae8c29\transformed\core-1.19.0\AndroidManifest.xml:26:5-97
+20-->[androidx.core:core:1.19.0] C:\Users\19669\.gradle\caches\9.6.1\transforms\1dbf559803a07d325a54cbe938ae8c29\transformed\core-1.19.0\AndroidManifest.xml:26:22-94
+21
+22    <application
+22-->C:\Users\19669\ya_amulet_app\app\src\main\AndroidManifest.xml:9:5-31:19
+23        android:allowBackup="false"
+23-->C:\Users\19669\ya_amulet_app\app\src\main\AndroidManifest.xml:10:9-36
+24        android:appComponentFactory="androidx.core.app.CoreComponentFactory"
+24-->[androidx.core:core:1.19.0] C:\Users\19669\.gradle\caches\9.6.1\transforms\1dbf559803a07d325a54cbe938ae8c29\transformed\core-1.19.0\AndroidManifest.xml:28:18-86
+25        android:debuggable="true"
+26        android:extractNativeLibs="false"
+26-->INJECTED
+27        android:label="@string/app_name"
+27-->C:\Users\19669\ya_amulet_app\app\src\main\AndroidManifest.xml:11:9-41
+28        android:supportsRtl="true"
+28-->C:\Users\19669\ya_amulet_app\app\src\main\AndroidManifest.xml:12:9-35
+29        android:theme="@style/Theme.YA" >
+29-->C:\Users\19669\ya_amulet_app\app\src\main\AndroidManifest.xml:13:9-40
+30        <activity
+30-->C:\Users\19669\ya_amulet_app\app\src\main\AndroidManifest.xml:14:9-21:20
+31            android:name="com.ya.amulet.MainActivity"
+31-->C:\Users\19669\ya_amulet_app\app\src\main\AndroidManifest.xml:15:13-41
+32            android:exported="true" >
+32-->C:\Users\19669\ya_amulet_app\app\src\main\AndroidManifest.xml:16:13-36
+33            <intent-filter>
+33-->C:\Users\19669\ya_amulet_app\app\src\main\AndroidManifest.xml:17:13-20:29
+34                <action android:name="android.intent.action.MAIN" />
+34-->C:\Users\19669\ya_amulet_app\app\src\main\AndroidManifest.xml:18:17-69
+34-->C:\Users\19669\ya_amulet_app\app\src\main\AndroidManifest.xml:18:25-66
+35
+36                <category android:name="android.intent.category.LAUNCHER" />
+36-->C:\Users\19669\ya_amulet_app\app\src\main\AndroidManifest.xml:19:17-77
+36-->C:\Users\19669\ya_amulet_app\app\src\main\AndroidManifest.xml:19:27-74
+37            </intent-filter>
+38        </activity>
+39
+40        <service
+40-->C:\Users\19669\ya_amulet_app\app\src\main\AndroidManifest.xml:23:9-30:19
+41            android:name="com.ya.amulet.FloatingLogService"
+41-->C:\Users\19669\ya_amulet_app\app\src\main\AndroidManifest.xml:24:13-47
+42            android:exported="false"
+42-->C:\Users\19669\ya_amulet_app\app\src\main\AndroidManifest.xml:25:13-37
+43            android:foregroundServiceType="specialUse" >
+43-->C:\Users\19669\ya_amulet_app\app\src\main\AndroidManifest.xml:26:13-55
+44            <property
+44-->C:\Users\19669\ya_amulet_app\app\src\main\AndroidManifest.xml:27:13-29:63
+45                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+45-->C:\Users\19669\ya_amulet_app\app\src\main\AndroidManifest.xml:28:17-76
+46                android:value="floating module log overlay" />
+46-->C:\Users\19669\ya_amulet_app\app\src\main\AndroidManifest.xml:29:17-60
+47        </service>
+48
+49        <provider
+49-->[androidx.emoji2:emoji2:1.7.0] C:\Users\19669\.gradle\caches\9.6.1\transforms\b54b1faefcd8c3888a3353c7f1f527f6\transformed\emoji2-1.7.0\AndroidManifest.xml:24:9-32:20
+50            android:name="androidx.startup.InitializationProvider"
+50-->[androidx.emoji2:emoji2:1.7.0] C:\Users\19669\.gradle\caches\9.6.1\transforms\b54b1faefcd8c3888a3353c7f1f527f6\transformed\emoji2-1.7.0\AndroidManifest.xml:25:13-67
+51            android:authorities="com.ya.amulet.androidx-startup"
+51-->[androidx.emoji2:emoji2:1.7.0] C:\Users\19669\.gradle\caches\9.6.1\transforms\b54b1faefcd8c3888a3353c7f1f527f6\transformed\emoji2-1.7.0\AndroidManifest.xml:26:13-68
+52            android:exported="false" >
+52-->[androidx.emoji2:emoji2:1.7.0] C:\Users\19669\.gradle\caches\9.6.1\transforms\b54b1faefcd8c3888a3353c7f1f527f6\transformed\emoji2-1.7.0\AndroidManifest.xml:27:13-37
+53            <meta-data
+53-->[androidx.emoji2:emoji2:1.7.0] C:\Users\19669\.gradle\caches\9.6.1\transforms\b54b1faefcd8c3888a3353c7f1f527f6\transformed\emoji2-1.7.0\AndroidManifest.xml:29:13-31:52
+54                android:name="androidx.emoji2.text.EmojiCompatInitializer"
+54-->[androidx.emoji2:emoji2:1.7.0] C:\Users\19669\.gradle\caches\9.6.1\transforms\b54b1faefcd8c3888a3353c7f1f527f6\transformed\emoji2-1.7.0\AndroidManifest.xml:30:17-75
+55                android:value="androidx.startup" />
+55-->[androidx.emoji2:emoji2:1.7.0] C:\Users\19669\.gradle\caches\9.6.1\transforms\b54b1faefcd8c3888a3353c7f1f527f6\transformed\emoji2-1.7.0\AndroidManifest.xml:31:17-49
+56            <meta-data
+56-->[androidx.lifecycle:lifecycle-process:2.11.0] C:\Users\19669\.gradle\caches\9.6.1\transforms\339e84af32f2f06275266a64a96ed8cd\transformed\lifecycle-process-2.11.0\AndroidManifest.xml:29:13-31:52
+57                android:name="androidx.lifecycle.ProcessLifecycleInitializer"
+57-->[androidx.lifecycle:lifecycle-process:2.11.0] C:\Users\19669\.gradle\caches\9.6.1\transforms\339e84af32f2f06275266a64a96ed8cd\transformed\lifecycle-process-2.11.0\AndroidManifest.xml:30:17-78
+58                android:value="androidx.startup" />
+58-->[androidx.lifecycle:lifecycle-process:2.11.0] C:\Users\19669\.gradle\caches\9.6.1\transforms\339e84af32f2f06275266a64a96ed8cd\transformed\lifecycle-process-2.11.0\AndroidManifest.xml:31:17-49
+59            <meta-data
+59-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\19669\.gradle\caches\9.6.1\transforms\6fc1215240e0d25756da2df705761427\transformed\profileinstaller-1.4.0\AndroidManifest.xml:29:13-31:52
+60                android:name="androidx.profileinstaller.ProfileInstallerInitializer"
+60-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\19669\.gradle\caches\9.6.1\transforms\6fc1215240e0d25756da2df705761427\transformed\profileinstaller-1.4.0\AndroidManifest.xml:30:17-85
+61                android:value="androidx.startup" />
+61-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\19669\.gradle\caches\9.6.1\transforms\6fc1215240e0d25756da2df705761427\transformed\profileinstaller-1.4.0\AndroidManifest.xml:31:17-49
+62        </provider>
+63
+64        <uses-library
+64-->[androidx.window:window:1.5.0] C:\Users\19669\.gradle\caches\9.6.1\transforms\edb2055455c7bd6a617778aeddfc295e\transformed\window-1.5.0\AndroidManifest.xml:23:9-25:40
+65            android:name="androidx.window.extensions"
+65-->[androidx.window:window:1.5.0] C:\Users\19669\.gradle\caches\9.6.1\transforms\edb2055455c7bd6a617778aeddfc295e\transformed\window-1.5.0\AndroidManifest.xml:24:13-54
+66            android:required="false" />
+66-->[androidx.window:window:1.5.0] C:\Users\19669\.gradle\caches\9.6.1\transforms\edb2055455c7bd6a617778aeddfc295e\transformed\window-1.5.0\AndroidManifest.xml:25:13-37
+67        <uses-library
+67-->[androidx.window:window:1.5.0] C:\Users\19669\.gradle\caches\9.6.1\transforms\edb2055455c7bd6a617778aeddfc295e\transformed\window-1.5.0\AndroidManifest.xml:26:9-28:40
+68            android:name="androidx.window.sidecar"
+68-->[androidx.window:window:1.5.0] C:\Users\19669\.gradle\caches\9.6.1\transforms\edb2055455c7bd6a617778aeddfc295e\transformed\window-1.5.0\AndroidManifest.xml:27:13-51
+69            android:required="false" />
+69-->[androidx.window:window:1.5.0] C:\Users\19669\.gradle\caches\9.6.1\transforms\edb2055455c7bd6a617778aeddfc295e\transformed\window-1.5.0\AndroidManifest.xml:28:13-37
+70
+71        <receiver
+71-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\19669\.gradle\caches\9.6.1\transforms\6fc1215240e0d25756da2df705761427\transformed\profileinstaller-1.4.0\AndroidManifest.xml:34:9-52:20
+72            android:name="androidx.profileinstaller.ProfileInstallReceiver"
+72-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\19669\.gradle\caches\9.6.1\transforms\6fc1215240e0d25756da2df705761427\transformed\profileinstaller-1.4.0\AndroidManifest.xml:35:13-76
+73            android:directBootAware="false"
+73-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\19669\.gradle\caches\9.6.1\transforms\6fc1215240e0d25756da2df705761427\transformed\profileinstaller-1.4.0\AndroidManifest.xml:36:13-44
+74            android:enabled="true"
+74-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\19669\.gradle\caches\9.6.1\transforms\6fc1215240e0d25756da2df705761427\transformed\profileinstaller-1.4.0\AndroidManifest.xml:37:13-35
+75            android:exported="true"
+75-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\19669\.gradle\caches\9.6.1\transforms\6fc1215240e0d25756da2df705761427\transformed\profileinstaller-1.4.0\AndroidManifest.xml:38:13-36
+76            android:permission="android.permission.DUMP" >
+76-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\19669\.gradle\caches\9.6.1\transforms\6fc1215240e0d25756da2df705761427\transformed\profileinstaller-1.4.0\AndroidManifest.xml:39:13-57
+77            <intent-filter>
+77-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\19669\.gradle\caches\9.6.1\transforms\6fc1215240e0d25756da2df705761427\transformed\profileinstaller-1.4.0\AndroidManifest.xml:40:13-42:29
+78                <action android:name="androidx.profileinstaller.action.INSTALL_PROFILE" />
+78-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\19669\.gradle\caches\9.6.1\transforms\6fc1215240e0d25756da2df705761427\transformed\profileinstaller-1.4.0\AndroidManifest.xml:41:17-91
+78-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\19669\.gradle\caches\9.6.1\transforms\6fc1215240e0d25756da2df705761427\transformed\profileinstaller-1.4.0\AndroidManifest.xml:41:25-88
+79            </intent-filter>
+80            <intent-filter>
+80-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\19669\.gradle\caches\9.6.1\transforms\6fc1215240e0d25756da2df705761427\transformed\profileinstaller-1.4.0\AndroidManifest.xml:43:13-45:29
+81                <action android:name="androidx.profileinstaller.action.SKIP_FILE" />
+81-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\19669\.gradle\caches\9.6.1\transforms\6fc1215240e0d25756da2df705761427\transformed\profileinstaller-1.4.0\AndroidManifest.xml:44:17-85
+81-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\19669\.gradle\caches\9.6.1\transforms\6fc1215240e0d25756da2df705761427\transformed\profileinstaller-1.4.0\AndroidManifest.xml:44:25-82
+82            </intent-filter>
+83            <intent-filter>
+83-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\19669\.gradle\caches\9.6.1\transforms\6fc1215240e0d25756da2df705761427\transformed\profileinstaller-1.4.0\AndroidManifest.xml:46:13-48:29
+84                <action android:name="androidx.profileinstaller.action.SAVE_PROFILE" />
+84-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\19669\.gradle\caches\9.6.1\transforms\6fc1215240e0d25756da2df705761427\transformed\profileinstaller-1.4.0\AndroidManifest.xml:47:17-88
+84-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\19669\.gradle\caches\9.6.1\transforms\6fc1215240e0d25756da2df705761427\transformed\profileinstaller-1.4.0\AndroidManifest.xml:47:25-85
+85            </intent-filter>
+86            <intent-filter>
+86-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\19669\.gradle\caches\9.6.1\transforms\6fc1215240e0d25756da2df705761427\transformed\profileinstaller-1.4.0\AndroidManifest.xml:49:13-51:29
+87                <action android:name="androidx.profileinstaller.action.BENCHMARK_OPERATION" />
+87-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\19669\.gradle\caches\9.6.1\transforms\6fc1215240e0d25756da2df705761427\transformed\profileinstaller-1.4.0\AndroidManifest.xml:50:17-95
+87-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\19669\.gradle\caches\9.6.1\transforms\6fc1215240e0d25756da2df705761427\transformed\profileinstaller-1.4.0\AndroidManifest.xml:50:25-92
+88            </intent-filter>
+89        </receiver>
+90    </application>
+91
+92</manifest>

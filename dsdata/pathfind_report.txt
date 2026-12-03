@@ -1,0 +1,236 @@
+=== 关键词出现次数 ===
+  Walkto           1
+  OnMoveToPos      2
+  MoveToPos        7
+  PathFind         133
+  FindPath         11
+  PathFinding      126
+  DoMove           3
+  navigation       1
+  PlayActionReq    32
+
+########## Walkto ##########
+--- L1999 ---
+  1998|     Talkto = 25,
+  1999|     Walkto = 26,
+  2000|     Bait = 27,
+  2001|     Checktrap = 28,
+  2002|     Build = 29,
+  2003|     Plant = 30,
+  2004|     Harvest = 31,
+  2005|     Gohome = 32,
+  2006|     Sleepin = 33,
+  2007|     Changein = 34,
+  2008|     Equip = 35,
+  2009|     Unequip = 36,
+  2010|     OpenShop = 37,
+  2011|     Shave = 38,
+  2012|     Store = 39,
+
+########## OnMoveToPos ##########
+--- L138424 ---
+138423|   
+138424|   local function OnMoveToPos(event)
+138425|     local self, pos = event.ListenerData, event.Data
+138426|     self.ui_MinimapCom:MoveToPos(pos)
+138427|   end
+138428|   
+138429|   local function RefreshHomeBuildItem(event)
+138430|     if not HomeModel.IsAtHome() then
+138431|       return
+138432|     end
+138433|     local self = event.ListenerData or event
+138434|     self.ui_build_list:RemoveChildrenToPool()
+138435|     local homeObj = HomeModel.GetHomeObj()
+138436|     local mapList = {}
+138437|     for _, prefab in ipairs(homeObj.FuncBuilds) do
+--- L138750 ---
+138749|     self:AddEventListener(GameMessage.LevelMsg_OnCameraTargetRotationChanged, OnRotationChange)
+138750|     self:AddEventListener(GameMessage.UIMsg_MapMoveToPos, OnMoveToPos)
+138751|     self:AddEventListener(GameMessage.ButtonQuickClick, OnButtonQuickClick)
+138752|     self:AddEventListener(UI_Cmd.WhenWndClosed, RefreshLeftItem)
+138753|     InitZoom(self)
+138754|     local result = InitGestures(self)
+138755|     self.lastHealthValue = 0
+138756|     self:AddPropListener(GameApp.Instance.GameData.Self.PlayerSelf.Data.UserObjId, Starve.ValueType.PropHealthCurrent, OnHealthChanged)
+138757|     self:AddEventListener("UnlockDungeonTip", RefreshHomeBuildItem)
+138758|     self:AddEventListener(GameMessage.MailMsg_Exist_NoRead, RefreshHomeBuildItem)
+138759|     self:AddEventListener(GameMessage.LevelMsg_OnChangeGuildInfo, RefreshHomeBuildItem)
+138760|     self:AddEventListener(GameMessage.Achievement_Finish_Update, RefreshHomeBuildItem)
+138761|     self:AddNetListener(ServerMessageID.ServerFinishAchieve, RefreshHomeBuildItem)
+138762|     self:AddNetListener(ServerMessageID.ServerPetAdventureReceiveAwardRsp, RefreshHomeBuildItem)
+138763|     self:AddNetListener(ServerMessageID.ServerFinishPetAdventure, RefreshHomeBuildItem)
+
+########## MoveToPos ##########
+--- L81499 ---
+ 81498|   
+ 81499|   function MiniMapComPanel:MoveToPos(pos)
+ 81500|     if pos ~= nil then
+ 81501|       local MAP_UI_HEIGHT = CS.MiniMapGenerator.MAP_UI_HEIGHT
+ 81502|       GTween.Kill(self.ui_minimap_com, FairyGUI.TweenPropType.XY, false)
+ 81503|       self.ui_minimap_com:TweenMove(Vector2(MAP_UI_HEIGHT - pos.x, MAP_UI_HEIGHT - pos.y), 1)
+ 81504|     end
+ 81505|   end
+ 81506|   
+ 81507|   local staticMiniMapIcon = CS.MiniMapIcon()
+ 81508|   
+ 81509|   function MiniMapComPanel:AddFakeIcon(worldPos, iconName, type, priority)
+ 81510|     staticMiniMapIcon.pos = worldPos
+ 81511|     staticMiniMapIcon.iconName = iconName
+ 81512|     staticMiniMapIcon.type = type
+--- L138252 ---
+138251|       icon.onClick:Set(function()
+138252|         GameApp.Instance:DispatchEvent(GameMessage.UIMsg_MapMoveToPos, GameApp.Instance.LevelManager.WorldMap.MiniMap:WorldPos2MiniInt100(data.pos))
+138253|       end)
+138254|     elseif icon ~= nil then
+138255|       icon:RemoveFromParent()
+138256|       UIObjPool:ReturnObject(icon)
+138257|       self.taskDic[id] = nil
+138258|     end
+138259|   end
+138260|   
+138261|   function MiniMapWnd:ShowPlayerIconOnBorder(id, x, y, data, rotation)
+138262|     local panel = self.ui_task_panel
+138263|     if self.playerDic == nil then
+138264|       self.playerDic = {}
+138265|     end
+--- L138420 ---
+138419|   function MiniMapWnd:HighlightPos(pos)
+138420|     self.ui_MinimapCom:MoveToPos(GameApp.Instance.LevelManager.WorldMap.MiniMap:WorldPos2MiniInt100(pos))
+138421|     self.ui_MinimapCom:AddFakeIcon(pos, "default_empty", CS.MiniMapIcon.IconType.HighLight, 10)
+138422|   end
+138423|   
+138424|   local function OnMoveToPos(event)
+138425|     local self, pos = event.ListenerData, event.Data
+138426|     self.ui_MinimapCom:MoveToPos(pos)
+138427|   end
+138428|   
+138429|   local function RefreshHomeBuildItem(event)
+138430|     if not HomeModel.IsAtHome() then
+138431|       return
+138432|     end
+138433|     local self = event.ListenerData or event
+--- L138424 ---
+138423|   
+138424|   local function OnMoveToPos(event)
+138425|     local self, pos = event.ListenerData, event.Data
+138426|     self.ui_MinimapCom:MoveToPos(pos)
+138427|   end
+138428|   
+138429|   local function RefreshHomeBuildItem(event)
+138430|     if not HomeModel.IsAtHome() then
+138431|       return
+138432|     end
+138433|     local self = event.ListenerData or event
+138434|     self.ui_build_list:RemoveChildrenToPool()
+138435|     local homeObj = HomeModel.GetHomeObj()
+138436|     local mapList = {}
+138437|     for _, prefab in ipairs(homeObj.FuncBuilds) do
+--- L138426 ---
+138425|     local self, pos = event.ListenerData, event.Data
+138426|     self.ui_MinimapCom:MoveToPos(pos)
+138427|   end
+138428|   
+138429|   local function RefreshHomeBuildItem(event)
+138430|     if not HomeModel.IsAtHome() then
+138431|       return
+138432|     end
+138433|     local self = event.ListenerData or event
+138434|     self.ui_build_list:RemoveChildrenToPool()
+138435|     local homeObj = HomeModel.GetHomeObj()
+138436|     local mapList = {}
+138437|     for _, prefab in ipairs(homeObj.FuncBuilds) do
+138438|       local globalConfig = ConfigManager.GetBy(GameConfig.homestructure_global, ConfigField.homestructure_global.Structure, prefab)
+138439|       if globalConfig ~= nil and globalConfig.MapIcon ~= 1 then
+--- L138750 ---
+138749|     self:AddEventListener(GameMessage.LevelMsg_OnCameraTargetRotationChanged, OnRotationChange)
+138750|     self:AddEventListener(GameMessage.UIMsg_MapMoveToPos, OnMoveToPos)
+138751|     self:AddEventListener(GameMessage.ButtonQuickClick, OnButtonQuickClick)
+138752|     self:AddEventListener(UI_Cmd.WhenWndClosed, RefreshLeftItem)
+138753|     InitZoom(self)
+138754|     local result = InitGestures(self)
+138755|     self.lastHealthValue = 0
+138756|     self:AddPropListener(GameApp.Instance.GameData.Self.PlayerSelf.Data.UserObjId, Starve.ValueType.PropHealthCurrent, OnHealthChanged)
+138757|     self:AddEventListener("UnlockDungeonTip", RefreshHomeBuildItem)
+138758|     self:AddEventListener(GameMessage.MailMsg_Exist_NoRead, RefreshHomeBuildItem)
+138759|     self:AddEventListener(GameMessage.LevelMsg_OnChangeGuildInfo, RefreshHomeBuildItem)
+138760|     self:AddEventListener(GameMessage.Achievement_Finish_Update, RefreshHomeBuildItem)
+138761|     self:AddNetListener(ServerMessageID.ServerFinishAchieve, RefreshHomeBuildItem)
+138762|     self:AddNetListener(ServerMessageID.ServerPetAdventureReceiveAwardRsp, RefreshHomeBuildItem)
+138763|     self:AddNetListener(ServerMessageID.ServerFinishPetAdventure, RefreshHomeBuildItem)
+
+########## SetDestination ##########
+
+########## DoPathFinding ##########
+
+########## GotoPos ##########
+
+########## OnClickGround ##########
+
+########## UnitManager.Self:Move ##########
+
+########## MiniMapPathFindingHelper ##########
+--- L101274 ---
+101273| end)
+101274| __DISTILLER:define("UI/MiniMap/MiniMapWnd/MiniMapPathFindingHelper", function(require)
+101275|   local helper = {}
+101276|   local generateMenuModel = require("Model.GenerateMenuModel")
+101277|   
+101278|   local function RepairPathFindingComplete(event)
+101279|     CS.UtilFunc.RemovePerfromPathFindingComplete(RepairPathFindingComplete, helper)
+101280|     local homeObj = HomeModel.GetHomeObj()
+101281|     local structure = homeObj:GetHomeStructureByPrefab(helper.prefab)
+101282|     if structure == nil or helper.pathFinding == nil then
+101283|       return
+101284|     end
+101285|     local data = event.Data
+101286|     local reachTarget = data.ReachTarget
+101287|     if not reachTarget and Vector3.Distance(GameApp.Instance.GameData.Self.PlayerSelf.Skin.Position, helper.pathFinding.EndPos) > helper.colliderRadious + 2 then
+--- L101743 ---
+101742|     if data.RedTagID == 27 then
+101743|       local helper = require("UI.MiniMap.MiniMapWnd.MiniMapPathFindingHelper")
+101744|       helper.RemovePathFinding()
+101745|       HomeModel.OpenHomeBuildModeWnd()
+101746|       return
+101747|     end
+101748|     if data.RedTag and data.RedTagID then
+101749|       reddotModel[data.RedTag][data.RedTagID] = true
+101750|       reddotModel.SaveReddot()
+101751|       btn:SetReddot(false, reddotPos)
+101752|     end
+101753|     if wndName ~= nil then
+101754|       if UI_Tag[wndName] == nil then
+101755|         CS.PlatformManager.Instance:OpenWebView(wndName)
+101756|         local redDotModel = require("Model.RedDotModel")
+--- L138547 ---
+138546|     OpenDialogBoxWnd(nil, 9365, 9302, CloseDialogBoxWnd, 9366, function()
+138547|       local helper = require("UI.MiniMap.MiniMapWnd.MiniMapPathFindingHelper")
+138548|       helper.UpgradePathFind(objId, prefab, pos)
+138549|       uiMgr:CloseWindow(UI_Tag.MiniMapWnd, true)
+138550|     end)
+138551|   end
+138552|   
+138553|   local function OnMinimapMarkCountChanged(event)
+138554|     self = event.ListenerData
+138555|     self.ui_mark_show_c.selectedIndex = markModel.IsUseMark() and 1 or 0
+138556|   end
+138557|   
+138558|   local function OnHideMarkBtnClick(self)
+138559|     self.ui_MinimapCom:ChangeMarkLayerVisible(not self.ui_hidemark_btn.selected)
+138560|   end
+--- L139126 ---
+139125|           OpenDialogBoxWnd(nil, 9367, 9302, CloseDialogBoxWnd, 9366, function()
+139126|             local helper = require("UI.MiniMap.MiniMapWnd.MiniMapPathFindingHelper")
+139127|             helper.RepairPathFind(self.objId, self.prefab, self.pos)
+139128|             uiMgr:CloseWindow(UI_Tag.MiniMapWnd, true)
+139129|           end)
+139130|         else
+139131|           local generateMenuModel = require("Model.GenerateMenuModel")
+139132|           generateMenuModel.OpenHomeBuildingWnd(self.objId, self.prefab)
+139133|         end
+139134|       end
+139135|     elseif self.type == TYPE_BUILD.common then
+139136|       if CS.GroupDanceManager.Instance.SelfInGroup then
+139137|         GameApp.Instance:DispatchEvent(GameMessage.GameMsg_ShowToast, TextData.Instance:GetText(28000019))
+139138|         return
+139139|       end

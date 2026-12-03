@@ -1,0 +1,22 @@
+[
+    {
+        "merged": "com.ya.amulet.app-debug-33:/drawable_ic_error.xml.flat",
+        "source": "com.ya.amulet.app-main-35:/drawable/ic_error.xml"
+    },
+    {
+        "merged": "com.ya.amulet.app-debug-33:/drawable_ic_check.xml.flat",
+        "source": "com.ya.amulet.app-main-35:/drawable/ic_check.xml"
+    },
+    {
+        "merged": "com.ya.amulet.app-debug-33:/drawable_ic_import.xml.flat",
+        "source": "com.ya.amulet.app-main-35:/drawable/ic_import.xml"
+    },
+    {
+        "merged": "com.ya.amulet.app-debug-33:/drawable_ic_sync.xml.flat",
+        "source": "com.ya.amulet.app-main-35:/drawable/ic_sync.xml"
+    },
+    {
+        "merged": "com.ya.amulet.app-debug-33:/drawable_ic_export.xml.flat",
+        "source": "com.ya.amulet.app-main-35:/drawable/ic_export.xml"
+    }
+]
