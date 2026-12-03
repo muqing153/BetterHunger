@@ -124,63 +124,6 @@ do
     end
   end
 
-  -- ===== 大地图点击寻路（挂到大地图面板实例）=====
-  local function addPathListener(panel)
-    if not panel or panel._yaPathHooked then return end
-    if not panel.ui_minimap_com then DBG("path_no_comp"); return end
-    panel._yaPathHooked=true
-    local comp=panel.ui_minimap_com
-    local downX,downY,moved
-    pcall(function()
-      comp.onTouchBegin:Add(function(ctx)
-        moved=false
-        local ip=ctx and ctx.inputEvent and ctx.inputEvent.position
-        if ip then downX,downY=ip.x,ip.y else downX,downY=nil,nil end
-      end)
-    end)
-    pcall(function()
-      comp.onTouchMove:Add(function(ctx)
-        if downX==nil then return end
-        local ip=ctx and ctx.inputEvent and ctx.inputEvent.position
-        if ip and (math.abs(ip.x-downX)>20 or math.abs(ip.y-downY)>20) then moved=true end
-      end)
-    end)
-    pcall(function()
-      comp.onTouchEnd:Add(function(ctx)
-        local wm=moved; moved=nil
-        if wm then DBG("path_drag_ignored"); return end
-        if downX==nil then DBG("path_no_down"); return end
-        downX,downY=nil,nil
-        local ok1,showing=pcall(function() return uiMgr:IsShowing(UI_Tag.MiniMapWnd) end)
-        if not(ok1 and showing) then DBG("path_map_not_shown"); return end
-        if tonumber(cfg("autopath.ini","enabled",1))==0 then DBG("path_disabled"); return end
-        local ip=ctx and ctx.inputEvent and ctx.inputEvent.position
-        if not ip then DBG("path_no_inputpos"); return end
-        pcall(function()
-          local sp=ip
-          local layer0=panel.ui_layer0 or comp:GetChild("layer0")
-          if not layer0 then DBG("path_no_layer0"); return end
-          local layerPos=layer0:GlobalToLocal(sp)
-          local miniMap=panel.MiniMap
-          if not miniMap then
-            miniMap=GameApp.Instance.LevelManager and GameApp.Instance.LevelManager.WorldMap and GameApp.Instance.LevelManager.WorldMap.MiniMap
-          end
-          if not miniMap then DBG("path_no_minimap"); return end
-          local wp=miniMap:Mini2WorldPos(layerPos)
-          if not wp then DBG("path_no_worldpos"); return end
-          local Host=GameApp.Instance.GameData.Self.PlayerSelf
-          if not Host or not Host.State then DBG("path_no_host"); return end
-          local info=CS.HeroPathfindingInfo(); info.ArriveRd=1.5; info.EndPos=wp
-          Host.State:OnHeroPathfinding(info)
-          P("大地图点击寻路 ->",string.format("(%.1f,%.1f)",wp.x,wp.z))
-          DBG(string.format("PATHTAP sp=(%.1f,%.1f) wp=(%.1f,%.1f)",sp.x,sp.y,wp.x,wp.z))
-        end)
-      end)
-    end)
-    DBG("path_mounted")
-    P("大地图点击寻路 已挂载")
-  end
-
   local YAPath = {active=false, world=nil, panel=nil, segs=nil, pts=nil, cum=nil, timer=false, hideIdx=1, lastHero=nil}
 local YA_LINE_URL = "ui://SandBox/AdventureShopUnLockLineItem"
 local YA_STEP = 16
@@ -208,7 +151,7 @@ end
 -- ===== 沙盒世界地图：按瓦片渐进导出（含未探索区域），不再抓渲染纹理 =====
 local YAMap = {
   started=false, worldKey="", w=0, h=0, x0=0, y0=0, scale=1,
-  mode="none", strategy="none", done=false, timer=false,
+  mode="none", strategy="none", done=false, timer=false, scheduled=false,
   nextRow=1, rows={}, types={}, typeMap={}, ntype=0,
   getterObj=nil, getterName=nil, getterArg=1, batch=4, interval=0.8
 }
@@ -478,6 +421,19 @@ local function yaSandboxMapStart()
   end
 end
 
+local function yaScheduleSandboxMap()
+  if YAMap.started or YAMap.scheduled then return end
+  YAMap.scheduled=true
+  pcall(function()
+    CS.XTimerManager.Instance:AddTimer("YASandboxMapStart", function()
+      YAMap.scheduled=false
+      local showing=false
+      pcall(function() showing=(uiMgr:IsShowing(UI_Tag.MiniMapWnd)==true) end)
+      if not showing then pcall(yaSandboxMapStart) end
+    end, 3.0, 1)
+  end)
+end
+
 local function yaBuildMini(worldPts, panel)
 local mm=yaMiniMap(panel); if not mm then return nil end
 local raw={}
@@ -611,12 +567,12 @@ local function yaStart(panel, targetWP)
  if not host or not host.Skin then DBG("path_no_host"); return false end
  local hx,hz=host.Skin.Position.x,host.Skin.Position.z
  if (targetWP.x-hx)*(targetWP.x-hx)+(targetWP.z-hz)*(targetWP.z-hz)<4 then return false end
- -- debounce: ignore repeats within 0.35s or same target within 2s to prevent stutter
+ -- debounce: double-tap is deliberate; only block instant repeats and recent same target
  local now=rt()
- if YAPath.lastAt and (now-YAPath.lastAt)<0.35 then return false end
- if YAPath.lastTarget and YAPath.lastAt and (now-YAPath.lastAt)<2.0 then
+ if YAPath.lastAt and (now-YAPath.lastAt)<0.15 then return false end
+ if YAPath.lastTarget and YAPath.lastAt and (now-YAPath.lastAt)<1.2 then
  local dx,dz=targetWP.x-YAPath.lastTarget.x,targetWP.z-YAPath.lastTarget.z
- if dx*dx+dz*dz<2.25 then return false end
+ if dx*dx+dz*dz<1.0 then return false end
  end
  YAPath.lastAt=now; YAPath.lastTarget={x=targetWP.x,z=targetWP.z}
  local worldPts=nil
@@ -637,7 +593,7 @@ local function yaStart(panel, targetWP)
  local rx,rz=(last.x-targetWP.x),(last.z-targetWP.z)
  local reach=math.sqrt(rx*rx+rz*rz)
  if reach>YA_REACH_TOL then DBG(string.format("path_unreachable_far %.1f", reach)); yaResetPath(); return false end
- -- ?????????????????????????
+ -- trigger movement first; drawing failures do not block movement
  pcall(function()
  local info=CS.HeroPathfindingInfo(); info.ArriveRd=1.5; info.EndPos=targetWP
  host.State:OnHeroPathfinding(info)
@@ -657,82 +613,94 @@ local function yaStart(panel, targetWP)
  DBG(string.format("path_start npts=%d", #pts))
  return true
 end
--- Android/mouse detection: pure touch has no right-click, never move on tap
-local function yaDeviceInfo()
- local android=false; local mouse=true; local touch=0
- pcall(function() android=(CS.UnityEngine.Application.platform==CS.UnityEngine.RuntimePlatform.Android) end)
- pcall(function() local v=CS.UnityEngine.Input.mousePresent; if v~=nil then mouse=(v==true) end end)
- pcall(function() touch=CS.UnityEngine.Input.touchCount or 0 end)
- return {android=android, mouse=mouse, touch=touch}
+-- Quick double-tap / double-click on the map triggers pathfinding.
+-- Uses FairyGUI touch events, so it works with touch and mouse left-click; no mouse detection.
+local TAP={lastT=-1e9,x=0,y=0,downX=nil,downY=nil,moved=false}
+local function yaMapHit(panel, ip)
+  if not panel or not ip then return false end
+  local comp=panel.ui_minimap_com
+  local map=comp and comp:GetChild("mapload")
+  if map then
+    local mlp=map:GlobalToLocal(ip)
+    local mw=map.width or 0; local mh=map.height or 0
+    if mlp.x<0 or mlp.y<0 or mlp.x>mw or mlp.y>mh then return false end
+  end
+  return true
 end
-local function yaInMap(panel, sx, sy)
- local comp=panel.ui_minimap_com
- local layer0=panel.ui_layer0 or (comp and comp:GetChild("layer0"))
- local mm=yaMiniMap(panel)
- if not layer0 or not mm then return false,nil,nil end
- local ok,fx,fy=pcall(ScreenPos2FuiPosNoGC,sx,sy)
- if not ok then return false,nil,nil end
- local ip=CS.UnityEngine.Vector2(fx,fy)
- local map=comp and comp:GetChild("mapload")
- if map then
- local mlp=map:GlobalToLocal(ip)
- local mw=map.width or 0; local mh=map.height or 0
- if mlp.x<0 or mlp.y<0 or mlp.x>mw or mlp.y>mh then return false,ip,layer0 end
- end
- return true,ip,layer0
+local function yaTapWorld(panel, ip)
+  local comp=panel.ui_minimap_com
+  local layer0=panel.ui_layer0 or (comp and comp:GetChild("layer0"))
+  local mm=yaMiniMap(panel)
+  if not layer0 or not mm then return nil end
+  local lp=layer0:GlobalToLocal(ip)
+  local wp=mm:Mini2WorldPos(lp)
+  if not wp then return nil end
+  return wp
 end
-local RC={pressed=false,x=0,y=0,t=0}
-local function yaRightClickTick(panel)
- if not panel then return end
- local showing=false
- pcall(function() showing=(uiMgr:IsShowing(UI_Tag.MiniMapWnd)==true) end)
- if not showing then RC.pressed=false; return end
- if tonumber(cfgCached("autopath.ini","enabled",1))==0 then RC.pressed=false; return end
- if YAPath.device and YAPath.device.mouse==false then return end
- local down,up=false,false
- pcall(function()
- down=(CS.UnityEngine.Input.GetMouseButtonDown(1)==true)
- up=(CS.UnityEngine.Input.GetMouseButtonUp(1)==true)
- end)
- if down then
- local mp=CS.UnityEngine.Input.mousePosition
- RC.pressed=yaInMap(panel,mp.x,mp.y); RC.x=mp.x; RC.y=mp.y; RC.t=rt()
- return
- end
- if not up or not RC.pressed then return end
- RC.pressed=false
- if (rt()-RC.t)>2.0 then return end
- local mp=CS.UnityEngine.Input.mousePosition
- if math.abs(mp.x-RC.x)>12 or math.abs(mp.y-RC.y)>12 then return end
- local hit,ip,layer0=yaInMap(panel,mp.x,mp.y)
- if not hit then DBG(string.format("RC_OUT %.0f,%.0f",mp.x,mp.y)); return end
- local mm=yaMiniMap(panel)
- if not mm then return end
- local lp=layer0:GlobalToLocal(ip)
- local wp=mm:Mini2WorldPos(lp)
- if not wp then return end
- local okr=yaStart(panel, wp)
- DBG(string.format("PATHTAP_RC ok=%s wp=(%.1f,%.1f)", tostring(okr), wp.x, wp.z))
+local function yaOnTapBegin(ctx)
+  local ip=ctx and ctx.inputEvent and ctx.inputEvent.position
+  TAP.downX=ip and ip.x or nil
+  TAP.downY=ip and ip.y or nil
+  TAP.moved=false
+end
+local function yaOnTapMove(ctx)
+  if TAP.downX==nil then return end
+  local ip=ctx and ctx.inputEvent and ctx.inputEvent.position
+  if ip and (math.abs(ip.x-TAP.downX)>20 or math.abs(ip.y-TAP.downY)>20) then TAP.moved=true end
+end
+local function yaOnTapEnd(panel, ctx)
+  local moved=TAP.moved; TAP.moved=false
+  TAP.downX=nil; TAP.downY=nil
+  if moved then DBG("dbl_drag_ignored"); return end
+  local ip=ctx and ctx.inputEvent and ctx.inputEvent.position
+  if not ip then return end
+  if not yaMapHit(panel, ip) then
+    DBG(string.format("dbl_out %.0f,%.0f", ip.x, ip.y))
+    TAP.lastT=-1e9
+    return
+  end
+  local t=rt()
+  if TAP.lastT and (t-TAP.lastT)<=0.45 and math.abs(ip.x-TAP.x)<=36 and math.abs(ip.y-TAP.y)<=36 then
+    TAP.lastT=-1e9
+    local wp=yaTapWorld(panel, ip)
+    if wp then
+      local wx,wy,wz=wp.x,wp.y or 0,wp.z
+      -- defer pathfinding out of touch callback to avoid an input-frame hitch
+      pcall(function()
+        CS.XTimerManager.Instance:AddTimer("YADblPath", function()
+          pcall(function()
+            local target=CS.UnityEngine.Vector3(wx,wy,wz)
+            local okr=yaStart(panel,target)
+            DBG(string.format("PATHTAP_DBL ok=%s wp=(%.1f,%.1f)", tostring(okr), wx, wz))
+          end)
+        end, 0.02, 1)
+      end)
+    end
+    return
+  end
+  TAP.lastT=t; TAP.x=ip.x; TAP.y=ip.y
+  DBG(string.format("dbl_first %.0f,%.0f", ip.x, ip.y))
 end
 local function yaInstall(panel)
- if not panel or panel._yaP2 then return end
- if not panel.ui_minimap_com then return end
- panel._yaP2=true
- YAPath.panel=panel
- YAPath.device=yaDeviceInfo()
- P("?????? android="..tostring(YAPath.device.android).." mouse="..tostring(YAPath.device.mouse))
- if not YAPath.rcTimer then
- YAPath.rcTimer=true
- pcall(function() CS.XTimerManager.Instance:AddTimer("YARightClick", function()
- if YAPath.panel then pcall(function() yaRightClickTick(YAPath.panel) end) end
- end, 0.05, 1000000) end)
- end
- if YAPath.active and YAPath.world then
- local pts,cum=yaBuildMini(YAPath.world, panel)
- if pts then YAPath.panel=panel; YAPath.pts=pts; YAPath.cum=cum; YAPath.hideIdx=1; YAPath.lastHero=nil; yaDrawSegs(panel,pts) end
- end
- pcall(function() yaSandboxMapStart() end)
- DBG("path2_installed")
+  if not panel or panel._yaP2 then return end
+  if not panel.ui_minimap_com then return end
+  panel._yaP2=true
+  YAPath.panel=panel
+  local comp=panel.ui_minimap_com
+  if not panel._yaDblHooked then
+    panel._yaDblHooked=true
+    pcall(function()
+      comp.onTouchBegin:Add(function(ctx) pcall(yaOnTapBegin, ctx) end)
+      comp.onTouchMove:Add(function(ctx) pcall(yaOnTapMove, ctx) end)
+      comp.onTouchEnd:Add(function(ctx) pcall(function() yaOnTapEnd(panel, ctx) end) end)
+    end)
+  end
+  P("double-tap pathfinding mounted")
+  if YAPath.active and YAPath.world then
+    local pts,cum=yaBuildMini(YAPath.world, panel)
+    if pts then YAPath.panel=panel; YAPath.pts=pts; YAPath.cum=cum; YAPath.hideIdx=1; YAPath.lastHero=nil; yaDrawSegs(panel,pts) end
+  end
+  DBG("path2_installed doubletap")
 end
 local function patchClass(cls, tag)
 if not cls or not cls.contentInit or cls._yaCI then return end
@@ -800,12 +768,11 @@ end
 hookAuto("UI/MainWnd/LeftTopMapWnd/LeftTopMapWndAuto","LeftTopMapWnd",function(self)
 startChargeLoop()
 pcall(yaLoadModules)
-pcall(yaSandboxMapStart)
+pcall(yaScheduleSandboxMap)
 end)
 hookAuto("UI/MiniMap/MiniMapWnd/MiniMapWndAuto","MiniMapWnd",function(self)
 startChargeLoop()
 pcall(yaLoadModules)
-pcall(yaSandboxMapStart)
 local tries=0
 local function bind()
 local c=self.ui_MinimapCom
@@ -818,9 +785,5 @@ if tries<=80 then pcall(function() CS.XTimerManager.Instance:AddTimer("YAPathBin
 end
 bind()
 end)
-if not YAMap.guard then
-YAMap.guard=true
-pcall(function() CS.XTimerManager.Instance:AddTimer("YASandboxMapGuard", function() pcall(yaSandboxMapStart) end, 5, 100000) end)
-end
-P("inject v5 loaded: charge + pathfinding + sandbox map + Lua modules")
+P("inject v5 loaded: charge + double-tap pathfinding + sandbox map + Lua modules")
 end

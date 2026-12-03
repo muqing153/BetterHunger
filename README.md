@@ -235,5 +235,5 @@ D:\AndroidSDK\platform-tools\adb.exe install -r .\app\build\outputs\apk\debug\ap
 
 - App 需要 ROOT 权限，用于替换游戏 `luadata/lua.ab`。
 - 游戏包名：`com.tencent.dontstarve`
-- 纯触屏设备不会触发寻路移动；自动寻路只响应鼠标右键。
+- 自动寻路改为快速双击/双触地图位置；不再检测鼠标，纯触屏也可使用。
 - Lua 模块导入/启停/删除后需重启游戏生效。

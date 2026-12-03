@@ -2,11 +2,9 @@ package com.ya.amulet
 
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.provider.OpenableColumns
 import android.provider.Settings
-import android.view.InputDevice
 import androidx.activity.ComponentActivity
 import java.io.File
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -58,7 +56,7 @@ data class ModuleInfo(val id: String, val title: String, val desc: String)
 object Modules {
     val list: List<ModuleInfo> = listOf(
         ModuleInfo("amulet_charge", "魔光护符自动充能", "耐久低于设定百分比时，自动消耗噩梦燃料为其充能"),
-        ModuleInfo("autopath", "自动寻路", "在大地图上鼠标右键点击某点，角色自动寻路移动并绘制路线；仅检测鼠标右键，触屏不移动"),
+        ModuleInfo("autopath", "自动寻路", "在大地图上快速双击/双触某点，角色自动寻路移动并绘制路线；不检测鼠标，触屏可用"),
         ModuleInfo("sandbox_map", "沙盒地图加载", "进入沙盒世界后按瓦片渐进导出地图（含未探索区域），App 内实时查看"),
         ModuleInfo("lua_modules", "Lua 模块", "导入/导出 .lua 模块脚本，启用后随注入加载（非配置清单）")
     )
@@ -621,19 +619,6 @@ fun AmuletChargeModule(store: SettingsStore, onMessage: (String) -> Unit, modifi
     }
 }
 
-/* ===================== 设备能力检测 ===================== */
-object DeviceCaps {
-    fun hasMouse(ctx: android.content.Context): Boolean {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN_MR1) {
-            for (id in InputDevice.getDeviceIds()) {
-                val d = InputDevice.getDevice(id) ?: continue
-                if (d.sources and InputDevice.SOURCE_MOUSE != 0) return true
-            }
-        }
-        return false
-    }
-}
-
 /* ===================== 模块四：Lua 模块导入/导出 ===================== */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -788,8 +773,6 @@ fun LuaModulesModule(
 /* ===================== 模块二：自动寻路（即时生效） ===================== */
 @Composable
 fun AutoPathModule(store: SettingsStore, onMessage: (String) -> Unit, modifier: Modifier = Modifier) {
-    val ctx = LocalContext.current
-    val hasMouse = remember { DeviceCaps.hasMouse(ctx) }
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
             Modifier.widthIn(max = 640.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -797,32 +780,24 @@ fun AutoPathModule(store: SettingsStore, onMessage: (String) -> Unit, modifier: 
         ) {
             RootStatusCard(store)
             Card {
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ValChip(if (hasMouse) "检测到鼠标" else "未检测到鼠标", hasMouse)
-                }
-            }
-            Card {
                 Row(
                     Modifier.fillMaxWidth().padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("启用大地图右键寻路", style = MaterialTheme.typography.titleMedium)
+                            Text("启用大地图双击寻路", style = MaterialTheme.typography.titleMedium)
                             Spacer(Modifier.width(8.dp))
                             StatusPill(if (store.pathEnabled) "已启用" else "未启用", store.pathEnabled)
                         }
                         Text(
-                            "打开游戏大地图(MiniMapWnd)，仅鼠标右键点击地图才自动寻路；左键/拖动/纯触屏点击都不会移动，右键不可走区域无效。",
+                            "打开游戏大地图(MiniMapWnd)，在地图上快速双击/双触同一位置即自动寻路；单击和拖动地图不会移动，不可走区域无效。",
                             style = MaterialTheme.typography.bodySmall
                         )
-                        if (!hasMouse) {
-                            Text(
-                                "当前设备未检测到鼠标：纯触屏不会触发寻路（防误触）。连接 OTG/蓝牙鼠标后再使用。",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error
-                            )
-                        }
+                        Text(
+                            "不再检测鼠标：触屏双击和鼠标左键双击均可触发。",
+                            style = MaterialTheme.typography.bodySmall
+                        )
                     }
                     Switch(checked = store.pathEnabled, onCheckedChange = { v ->
                         store.pathEnabled = v

@@ -333633,63 +333633,6 @@ do
     end
   end
 
-  -- ===== 大地图点击寻路（挂到大地图面板实例）=====
-  local function addPathListener(panel)
-    if not panel or panel._yaPathHooked then return end
-    if not panel.ui_minimap_com then DBG("path_no_comp"); return end
-    panel._yaPathHooked=true
-    local comp=panel.ui_minimap_com
-    local downX,downY,moved
-    pcall(function()
-      comp.onTouchBegin:Add(function(ctx)
-        moved=false
-        local ip=ctx and ctx.inputEvent and ctx.inputEvent.position
-        if ip then downX,downY=ip.x,ip.y else downX,downY=nil,nil end
-      end)
-    end)
-    pcall(function()
-      comp.onTouchMove:Add(function(ctx)
-        if downX==nil then return end
-        local ip=ctx and ctx.inputEvent and ctx.inputEvent.position
-        if ip and (math.abs(ip.x-downX)>20 or math.abs(ip.y-downY)>20) then moved=true end
-      end)
-    end)
-    pcall(function()
-      comp.onTouchEnd:Add(function(ctx)
-        local wm=moved; moved=nil
-        if wm then DBG("path_drag_ignored"); return end
-        if downX==nil then DBG("path_no_down"); return end
-        downX,downY=nil,nil
-        local ok1,showing=pcall(function() return uiMgr:IsShowing(UI_Tag.MiniMapWnd) end)
-        if not(ok1 and showing) then DBG("path_map_not_shown"); return end
-        if tonumber(cfg("autopath.ini","enabled",1))==0 then DBG("path_disabled"); return end
-        local ip=ctx and ctx.inputEvent and ctx.inputEvent.position
-        if not ip then DBG("path_no_inputpos"); return end
-        pcall(function()
-          local sp=ip
-          local layer0=panel.ui_layer0 or comp:GetChild("layer0")
-          if not layer0 then DBG("path_no_layer0"); return end
-          local layerPos=layer0:GlobalToLocal(sp)
-          local miniMap=panel.MiniMap
-          if not miniMap then
-            miniMap=GameApp.Instance.LevelManager and GameApp.Instance.LevelManager.WorldMap and GameApp.Instance.LevelManager.WorldMap.MiniMap
-          end
-          if not miniMap then DBG("path_no_minimap"); return end
-          local wp=miniMap:Mini2WorldPos(layerPos)
-          if not wp then DBG("path_no_worldpos"); return end
-          local Host=GameApp.Instance.GameData.Self.PlayerSelf
-          if not Host or not Host.State then DBG("path_no_host"); return end
-          local info=CS.HeroPathfindingInfo(); info.ArriveRd=1.5; info.EndPos=wp
-          Host.State:OnHeroPathfinding(info)
-          P("大地图点击寻路 ->",string.format("(%.1f,%.1f)",wp.x,wp.z))
-          DBG(string.format("PATHTAP sp=(%.1f,%.1f) wp=(%.1f,%.1f)",sp.x,sp.y,wp.x,wp.z))
-        end)
-      end)
-    end)
-    DBG("path_mounted")
-    P("大地图点击寻路 已挂载")
-  end
-
   local YAPath = {active=false, world=nil, panel=nil, segs=nil, pts=nil, cum=nil, timer=false, hideIdx=1, lastHero=nil}
 local YA_LINE_URL = "ui://SandBox/AdventureShopUnLockLineItem"
 local YA_STEP = 16
@@ -333714,277 +333657,292 @@ if mm then return mm end
 local lm=GameApp.Instance.LevelManager
 return lm and lm.WorldMap and lm.WorldMap.MiniMap
 end
--- 整张地图导出：把 MinimapTex 编码 PNG 写 files/ya_map.png（多方案 + 诊断）
-local function yaExportMap(panel)
- local lines={}
- local function L(s) lines[#lines+1]=s; pcall(function() P("mapexport "..s) end) end
- L("ver=7")
- local ok=false
- pcall(function()
- local mm=yaMiniMap(panel); if not mm then L("no_mm"); return end
- local tex=mm.MinimapTex; if not tex then L("no_tex"); return end
- L("tex="..tostring(type(tex)))
- pcall(function() L("tex_cs="..tostring(tex:GetType().Name)) end)
- local native=tex
- pcall(function() if tex.nativeTexture then native=tex.nativeTexture end end)
- pcall(function() L("native_cs="..tostring(native:GetType().Name)) end)
- local w,h=nil,nil
- pcall(function() w=native.width; h=native.height end)
- L("size="..tostring(w).."x"..tostring(h))
- local p=dp().."/ya_map.png"
- -- 编码辅助：优先 ImageConversion 静态方法（xLua 未绑定 Texture2D:EncodeToPNG 实例方法）
- local function encodePNG(t2)
- local bytes=nil
- pcall(function() bytes=CS.UnityEngine.ImageConversion.EncodeToPNG(t2) end)
- if not bytes then pcall(function() bytes=t2:EncodeToPNG() end) end
- return bytes
- end
- pcall(function() L("ic="..tostring(CS.UnityEngine.ImageConversion~=nil)..",m="..tostring(CS.UnityEngine.ImageConversion and CS.UnityEngine.ImageConversion.EncodeToPNG~=nil)) end)
- local W,H=w,h
- if not W or W<=0 or not H or H<=0 then W,H=2048,2048 end
- -- 方案1：源是 Texture2D 时直接编码
- local ok1,e1=pcall(function()
- local bytes=encodePNG(native)
- if bytes and bytes.Length and bytes.Length>0 then CS.System.IO.File.WriteAllBytes(p,bytes); ok=true end
- end)
- if not ok then L("encode="..tostring(e1)) end
- -- 方案2：源是 RenderTexture → ReadPixels 到 Texture2D → 编码
- if not ok then
- local okr,er=pcall(function()
- local prev=CS.UnityEngine.RenderTexture.active
- CS.UnityEngine.RenderTexture.active=native
- local t2=CS.UnityEngine.Texture2D(W,H,CS.UnityEngine.TextureFormat.RGBA32,false)
- t2:ReadPixels(CS.UnityEngine.Rect(0,0,W,H),0,0); t2:Apply()
- CS.UnityEngine.RenderTexture.active=prev
- local bytes=encodePNG(t2)
- if bytes and bytes.Length and bytes.Length>0 then CS.System.IO.File.WriteAllBytes(p,bytes); ok=true end
- end)
- if not ok then L("rt_read="..tostring(er)) end
- end
- -- 方案3：Blit 到临时 RT 再读（兜底）
- if not ok then
- local okb,eb=pcall(function()
- local rt=CS.UnityEngine.RenderTexture.GetTemporary(W,H,0,CS.UnityEngine.RenderTextureFormat.ARGB32)
- CS.UnityEngine.Graphics.Blit(native,rt)
- local prev=CS.UnityEngine.RenderTexture.active
- CS.UnityEngine.RenderTexture.active=rt
- local t2=CS.UnityEngine.Texture2D(W,H,CS.UnityEngine.TextureFormat.RGBA32,false)
- t2:ReadPixels(CS.UnityEngine.Rect(0,0,W,H),0,0); t2:Apply()
- CS.UnityEngine.RenderTexture.active=prev
- CS.UnityEngine.RenderTexture.ReleaseTemporary(rt)
- local bytes=encodePNG(t2)
- if bytes and bytes.Length and bytes.Length>0 then CS.System.IO.File.WriteAllBytes(p,bytes); ok=true end
- end)
- if not ok then L("blit="..tostring(eb)) end
- end
- -- 方案4：原始像素兜底（GetPixels32 → 写 RGB 原始字节，App 端解码）
- if not ok then
- local oks,es=pcall(function()
- local S=1024
- local rt=CS.UnityEngine.RenderTexture.GetTemporary(S,S,0,CS.UnityEngine.RenderTextureFormat.ARGB32)
- CS.UnityEngine.Graphics.Blit(native,rt)
- local prev=CS.UnityEngine.RenderTexture.active
- CS.UnityEngine.RenderTexture.active=rt
- local t2=CS.UnityEngine.Texture2D(S,S,CS.UnityEngine.TextureFormat.RGBA32,false)
- t2:ReadPixels(CS.UnityEngine.Rect(0,0,S,S),0,0); t2:Apply()
- CS.UnityEngine.RenderTexture.active=prev
- CS.UnityEngine.RenderTexture.ReleaseTemporary(rt)
- local px=t2:GetPixels32()
- local rows={}
- for yy=0,S-1 do
- local rb={}
- local base=yy*S
- for xx=0,S-1 do
- local cc=px[base+xx]
- rb[xx+1]=string.char(cc.r,cc.g,cc.b)
- end
- rows[yy+1]=table.concat(rb)
- end
- local raw=table.concat(rows)
- local enc=CS.System.Text.Encoding.GetEncoding(28591)
- CS.System.IO.File.WriteAllBytes(dp().."/ya_map.raw", enc:GetBytes(raw))
- CS.System.IO.File.WriteAllText(dp().."/ya_map.raw.meta", "RAW "..S.." "..S.."\n")
- ok=true
- end)
- if not ok then L("raw="..tostring(es)) end
- end
- pcall(function() local fi=CS.System.IO.FileInfo(p); if fi.Exists then L("wrote="..tostring(fi.Length)) end end)
- end)
- L("done ok="..tostring(ok))
- pcall(function() CS.System.IO.File.WriteAllText(dp().."/ya_mapexport.txt", table.concat(lines,"\n").."\n") end)
- DBG("mapexport ok="..tostring(ok))
-end
--- 海洋廉价判定已移除：交由 FindPathToArea 可达性判定，避免把陆地误判为不可走
-local YAMarks = {panel=nil, markers={}, timer=false, prefabs=nil}
-local YA_MARK_DEFAULT = {
-"pigking",
-"lightninggoat","lightning_goat","lightgoat","lightninggoat_sp","lightninggoat_sp_sandbox",
-"atrium_gate","atrium_statue","pillar_atrium","atrium",
-"ruins_entrance","ruins_statue","ancient_altar","ancient_statue","ancient_gateway",
-"stalker","stalker_minion",
-"tentacle_pillar","tentacle_arm_build","tentacle",
-"cave_hole","cave_entrance","sinkhole","antlion_sinkhole","wormhole","nightmarefissure"
+-- ===== 沙盒世界地图：按瓦片渐进导出（含未探索区域），不再抓渲染纹理 =====
+local YAMap = {
+  started=false, worldKey="", w=0, h=0, x0=0, y0=0, scale=1,
+  mode="none", strategy="none", done=false, timer=false, scheduled=false,
+  nextRow=1, rows={}, types={}, typeMap={}, ntype=0,
+  getterObj=nil, getterName=nil, getterArg=1, batch=4, interval=0.8
 }
-local YA_MARK_LEN = 14
-local YA_MARK_THICK = 5
-local function yaPlaceSeg(seg, ax, ay, bx, by, thick)
-local dx,dy=bx-ax,by-ay
-local len=math.sqrt(dx*dx+dy*dy)
-if len<0.5 then pcall(function() seg.visible=false end); return end
-pcall(function()
-seg.visible=true
-seg:SetSize(len, thick)
-seg:SetXY(ax, ay)
-seg.rotation=yaAngle(dy,dx)
-end)
-end
-local function yaAddSeg(layer, ax, ay, bx, by, thick)
-local seg=UIObjPool:GetObject(YA_LINE_URL)
-if not seg then return nil end
-pcall(function() seg.touchable=false; layer:AddChild(seg) end)
-yaPlaceSeg(seg, ax, ay, bx, by, thick)
-return seg
-end
-local function yaMarkPrefabs()
-local list={}
-local got=false
-pcall(function()
-local d=dp(); if not d then return end
-local txt
-pcall(function() txt=CS.System.IO.File.ReadAllText(d.."/yafind.ini") end)
-if not txt then pcall(function() txt=CS.System.IO.File.ReadAllText(d.."/yamarks.ini") end) end
-if txt then
-for line in string.gmatch(txt,"[^\r\n]+") do
-line=string.match(line,"^%s*(.-)%s*$") or ""
-if line~="" and string.sub(line,1,1)~="#" then
-local id=string.match(line,"^([^=]+)") or line
-id=string.match(id,"^%s*(.-)%s*$") or id
-if id~="" then list[#list+1]=id end
-end
-end
-got=true
-end
-end)
-if got and #list>0 then return list end
-return YA_MARK_DEFAULT
-end
+local YA_MAP_FILE = "ya_tiles.txt"
+local YA_MAP_PROBE = "ya_mapprobe.txt"
+
 local function yaInSandbox()
-local ok=false
-pcall(function()
-local m=GameApp.Instance.GameData.CurLevelData.CurPlayModel
-if m==Starve.WorldType.WorldCommon or m==Starve.WorldType.WorldPersonal then ok=true end
-end)
-if not ok then
-pcall(function()
-local cm=require("Model.CommonConditionModel")
-if cm and cm.IsInSandbox and cm.IsInSandbox()==true then ok=true end
-end)
+  local ok=false
+  pcall(function()
+  local m=GameApp.Instance.GameData.CurLevelData.CurPlayModel
+  if m==Starve.WorldType.WorldCommon or m==Starve.WorldType.WorldPersonal then ok=true end
+  end)
+  if not ok then
+  pcall(function()
+  local cm=require("Model.CommonConditionModel")
+  if cm and cm.IsInSandbox and cm.IsInSandbox()==true then ok=true end
+  end)
+  end
+  return ok
 end
-return ok
+
+local function yaTypeId(name)
+  if name==nil then return 0 end
+  name=tostring(name)
+  if name=="" then return 0 end
+  local id=YAMap.typeMap[name]
+  if id then return id end
+  id=YAMap.ntype+1
+  YAMap.ntype=id
+  YAMap.typeMap[name]=id
+  YAMap.types[id]=id.."|"..name
+  return id
 end
-local function yaCfgFlag(key, def)
- local v=def
- local raw=cfgCached("yabiome.ini",key,def and "1" or "0")
- if raw~=nil then v=(tonumber(raw)~=0) end
- return v
+
+local function yaNorm(v)
+  if v==nil then return 0 end
+  if type(v)=="number" then
+  local n=math.floor(v)
+  if n<0 then n=0 end
+  return n
+  end
+  if type(v)=="boolean" then return v and 2 or 1 end
+  if type(v)=="string" then return yaTypeId(v) end
+  local fields={"Name","Prefab","Type","Id","TileType","GroundType","Biome","Turf","index","Index"}
+  for _,f in ipairs(fields) do
+  local ok,x=pcall(function() return v[f] end)
+  if ok and x~=nil then
+  if type(x)=="number" then return math.floor(x) end
+  if type(x)=="string" then return yaTypeId(x) end
+  if type(x)=="boolean" then return x and 1 or 2 end
+  end
+  end
+  local ok,s=pcall(function() return tostring(v) end)
+  if ok and s and s~="" then return yaTypeId(s) end
+  return 0
 end
-local function yaBiomeOn()
- if not yaInSandbox() then return false end
- return yaCfgFlag("enabled", true)
+
+local function yaPlausible(v)
+  if v==nil then return false end
+  local t=type(v)
+  if t=="number" or t=="string" or t=="boolean" then return true end
+  local fields={"Name","Prefab","Type","Id","TileType","GroundType","Biome","Turf","index","Index"}
+  for _,f in ipairs(fields) do
+  local ok,x=pcall(function() return v[f] end)
+  if ok and x~=nil and type(x)~="userdata" then return true end
+  end
+  return false
 end
-local function yaPoiOn()
- return yaCfgFlag("poi", true)
+
+-- 候选调用形式：整数瓦片坐标 / Vector2 / Vector3 / 乘上 TileSize 的世界坐标
+local YA_ARG = {
+  function(x,y) return x,y end,
+  function(x,y) return CS.UnityEngine.Vector2(x,y) end,
+  function(x,y) return CS.UnityEngine.Vector3(x,0,y) end,
+  function(x,y,s) return CS.UnityEngine.Vector3(x*s,0,y*s) end
+}
+local YA_TILE_METHODS = {
+  "GetTileType","GetTile","GetTileId","GetTileInfo","GetTilePrefab",
+  "GetTerrain","GetTerrainType","GetGroundType","GetMapTile","GetBiome","GetTurf"
+}
+local YA_OCEAN_METHODS = {"IsOcean","IsWater","IsSea","OceanAt"}
+
+local function yaCall(obj, name, args)
+  local fn
+  if not pcall(function() fn=obj[name] end) or fn==nil then return nil end
+  local ok,r=pcall(fn, obj, table.unpack(args))
+  if ok then return r end
+  ok,r=pcall(fn, table.unpack(args))
+  if ok then return r end
+  return nil
 end
-local function yaMarksRefresh(panel)
- if not panel or not panel.ui_layer0 then return end
- if not yaBiomeOn() then return end
- DBG("biome_refresh")
- if YAMarks.panel~=panel then
- YAMarks.panel=panel; YAMarks.markers={}; YAMarks.prefabs=yaMarkPrefabs()
- end
- if not YAMarks.seenw then YAMarks.seenw={} end
- local layer=panel.ui_layer0
- local mm=yaMiniMap(panel); if not mm then return end
- local prefabs=YAMarks.prefabs or YA_MARK_DEFAULT
- local drawPoi=yaPoiOn()
- local wt="?"; local px,pz=0,0
- pcall(function()
- local wtv=GameApp.Instance.GameData.CurLevelData.CurPlayModel
- if wtv~=nil then wt=tostring(wtv) end
- local host=GameApp.Instance.GameData.Self.PlayerSelf
- if host and host.Skin and host.Skin.Position then px,pz=host.Skin.Position.x,host.Skin.Position.z end
- end)
- for _,prefab in ipairs(prefabs) do
- pcall(function()
- local list=GameApp.Instance.UnitManager:GetUnitsByObjName(prefab)
- if list then
- local n=list.Count or #list
- for i=0,n-1 do
- local u=list[i] or list[i+1]
- if u and u.Skin and u.Skin.Position then
- local oid=u.ObjId or u.Objid or i
- local key=tostring(prefab).."#"..tostring(oid)
- local mp=mm:WorldPos2MiniInt100(u.Skin.Position)
- local wp=u.Skin.Position
- YAMarks.seenw[key]={prefab=prefab,x=wp.x,z=wp.z}
- if drawPoi then
- local m=YAMarks.markers[key]
- if not m then
- local h=yaAddSeg(layer, mp.x-YA_MARK_LEN, mp.y, mp.x+YA_MARK_LEN, mp.y, YA_MARK_THICK)
- local v=yaAddSeg(layer, mp.x, mp.y-YA_MARK_LEN, mp.x, mp.y+YA_MARK_LEN, YA_MARK_THICK)
- YAMarks.markers[key]={h=h,v=v}
- DBG("mark "..tostring(prefab).." ("..string.format("%.1f,%.1f",mp.x,mp.y)..")")
- else
- if m.h then yaPlaceSeg(m.h, mp.x-YA_MARK_LEN, mp.y, mp.x+YA_MARK_LEN, mp.y, YA_MARK_THICK) end
- if m.v then yaPlaceSeg(m.v, mp.x, mp.y-YA_MARK_LEN, mp.x, mp.y+YA_MARK_LEN, YA_MARK_THICK) end
- end
- end
- end
- end
- end
- end)
- end
- pcall(function()
- local buf={string.format("W|%s|%.1f|%.1f", wt, px, pz)}
- local hit=0
- for _,e in pairs(YAMarks.seenw) do
- buf[#buf+1]=string.format("P|%s|%.1f|%.1f", tostring(e.prefab), e.x, e.z)
- hit=hit+1
- end
- local d=dp(); if not d then return end
- CS.System.IO.File.WriteAllText(d.."/ya_mapdata.txt", table.concat(buf,"\n").."\n")
- DBG("mapdata_wrote n="..tostring(hit))
- end)
+
+local function yaTryCandidate(obj, objName, methods, report, wantOcean)
+  -- 用实际导出范围内的坐标探测：负瓦片坐标和中心点都要试，避免只认正坐标的接口被误选
+  local samples = {
+  {YAMap.x0+3, YAMap.y0+5},
+  {math.floor(YAMap.w/2), math.floor(YAMap.h/2)},
+  {0, 0}
+  }
+  for _,name in ipairs(methods) do
+  for ai=1,4 do
+  local hits=0
+  for _,pt in ipairs(samples) do
+  local ok,v=pcall(function()
+  return yaCall(obj, name, {YA_ARG[ai](pt[1],pt[2],YAMap.scale)})
+  end)
+  if ok and yaPlausible(v) then hits=hits+1 end
+  end
+  if hits>0 then
+  YAMap.getterObj=obj; YAMap.getterName=name; YAMap.getterArg=ai
+  YAMap.mode=wantOcean and "ocean" or "type"
+  YAMap.strategy=objName.."."..name.."(arg"..ai..") hits="..hits.."/"..#samples
+  report[#report+1]="chosen="..YAMap.strategy.." mode="..YAMap.mode
+  return true
+  end
+  end
+  end
+  return false
 end
-local function yaScanLog()
-if not yaBiomeOn() then DBG("biome_off"); return end
-pcall(function()
-local wt=GameApp.Instance.GameData.CurLevelData.CurPlayModel
-DBG("world_type="..tostring(wt))
-end)
-local prefabs=yaMarkPrefabs()
-for _,prefab in ipairs(prefabs) do
-pcall(function()
-local list=GameApp.Instance.UnitManager:GetUnitsByObjName(prefab)
-if list then
-local n=list.Count or #list
-if n>0 then
-DBG("find "..prefab.." n="..tostring(n))
-local shown=0
-for i=0,n-1 do
-local u=list[i] or list[i+1]
-if u and u.Skin and u.Skin.Position then
-local p=u.Skin.Position
-DBG(string.format("  %s@(%.1f,%.1f)", prefab, p.x, p.z))
-shown=shown+1
-if shown>=6 then break end
+
+local function yaReflection(obj, label, report)
+  local t
+  if not pcall(function() t=obj:GetType() end) then
+  report[#report+1]=label..".GetType FAILED"
+  return
+  end
+  local function dump(getter, tag)
+  local arr
+  if not pcall(function() arr=getter(t) end) then return end
+  local names={}
+  pcall(function()
+  for i=0,arr.Length-1 do
+  local m=arr[i]
+  if m and m.Name then names[#names+1]=tostring(m.Name) end
+  end
+  end)
+  table.sort(names)
+  for _,n in ipairs(names) do report[#report+1]=label.."."..tag.."."..n end
+  end
+  dump(function(x) return x:GetMethods() end,"M")
+  dump(function(x) return x:GetFields() end,"F")
+  dump(function(x) return x:GetProperties() end,"P")
 end
+
+local function yaMapHeader(done)
+  return string.format("H|YAMAP2|%d|%d|%d|%d|%s|%d|%s|%s",
+  YAMap.w, YAMap.h, YAMap.x0, YAMap.y0, YAMap.mode, done and 1 or 0,
+  YAMap.worldKey, YAMap.strategy)
 end
+
+local function yaRLE(vals)
+  local out={}
+  local cur=vals[1]; local n=1
+  for i=2,#vals do
+  if vals[i]==cur then n=n+1
+  else out[#out+1]=cur..":"..n; cur=vals[i]; n=1 end
+  end
+  out[#out+1]=cur..":"..n
+  return table.concat(out,",")
 end
+
+local function yaMapFlush(done)
+  local d=dp(); if not d then return end
+  local lines={yaMapHeader(done)}
+  for i=1,YAMap.ntype do lines[#lines+1]="T|"..YAMap.types[i] end
+  for k=1,YAMap.h do
+  local r=YAMap.rows[k]
+  if r then lines[#lines+1]=r end
+  end
+  pcall(function() CS.System.IO.File.WriteAllText(d.."/"..YA_MAP_FILE, table.concat(lines,"\n").."\n") end)
 end
-end)
+
+local function yaMapStep()
+  if not YAMap.started or YAMap.done then return end
+  if not yaInSandbox() then return end
+  if tonumber(cfgCached("yamap.ini","enabled",1))==0 then return end
+  if YAMap.mode=="none" or not YAMap.getterObj then
+  YAMap.done=true; yaMapFlush(true)
+  return
+  end
+  for _=1,YAMap.batch do
+  local y=YAMap.nextRow-1
+  if y>=YAMap.h then YAMap.done=true; break end
+  local vals={}
+  for i=0,YAMap.w-1 do
+  local x=YAMap.x0+i
+  local ty=YAMap.y0+y
+  local ok,id=pcall(function()
+  local v=yaCall(YAMap.getterObj, YAMap.getterName, {YA_ARG[YAMap.getterArg](x,ty,YAMap.scale)})
+  return yaNorm(v)
+  end)
+  vals[i+1]=ok and id or 0
+  end
+  YAMap.rows[YAMap.nextRow]="R|"..(YAMap.y0+y).."|"..YAMap.x0.."|"..yaRLE(vals)
+  YAMap.nextRow=YAMap.nextRow+1
+  end
+  yaMapFlush(YAMap.done)
+  DBG(string.format("maprows %d/%d", YAMap.nextRow-1, YAMap.h))
+  if YAMap.done then P("沙盒地图导出完成 "..YAMap.w.."x"..YAMap.h) end
 end
+
+local function yaSandboxMapStart()
+  if YAMap.started then return end
+  if not yaInSandbox() then return end
+  if tonumber(cfgCached("yamap.ini","enabled",1))==0 then return end
+  local ok,wm=pcall(function() return GameApp.Instance.LevelManager.WorldMap.WorldMapManager end)
+  if not ok or not wm then return end
+  local wg
+  pcall(function() wg=wm.worldGen end)
+  local mb
+  pcall(function() mb=wm.worldPainter and wm.worldPainter.mapBuild end)
+  if not wg then return end
+
+  local W,H=0,0
+  pcall(function() W=math.floor(tonumber(wg.MapWidth) or 0); H=math.floor(tonumber(wg.MapHeight) or 0) end)
+  if W<=0 or H<=0 then
+  pcall(function() W=math.floor(tonumber(wm.MapWidth) or 0); H=math.floor(tonumber(wm.MapHeight) or 0) end)
+  end
+  if W<=0 or H<=0 then W,H=256,256 end
+  if W>1024 then W=1024 end
+  if H>1024 then H=1024 end
+
+  for _,n in ipairs({"TileSize","tileSize","CellSize","TileScale","MapScale","GridSize","UnitSize","TileWidth"}) do
+  local okv,v=pcall(function() return wg[n] end)
+  if okv and tonumber(v) and tonumber(v)>0 then YAMap.scale=tonumber(v); break end
+  end
+
+  local wt="?"
+  pcall(function() wt=tostring(GameApp.Instance.GameData.CurLevelData.CurPlayModel) end)
+  local seed=""
+  for _,n in ipairs({"Seed","WorldSeed","MapSeed","seed"}) do
+  pcall(function() local v=wg[n]; if v~=nil then seed=tostring(v) end end)
+  if seed~="" then break end
+  end
+
+  YAMap.w=W; YAMap.h=H
+  YAMap.x0=-math.floor(W/2); YAMap.y0=-math.floor(H/2)
+  YAMap.worldKey=wt.."/"..W.."x"..H.."/"..seed
+  YAMap.batch=tonumber(cfgCached("yamap.ini","batch",4)) or 4
+  YAMap.interval=tonumber(cfgCached("yamap.ini","interval",0.8)) or 0.8
+  if YAMap.batch<1 then YAMap.batch=1 end
+  if YAMap.batch>32 then YAMap.batch=32 end
+  if YAMap.interval<0.2 then YAMap.interval=0.2 end
+
+  YAMap.started=true; YAMap.done=false; YAMap.nextRow=1
+  YAMap.rows={}; YAMap.types={}; YAMap.typeMap={}; YAMap.ntype=0
+  YAMap.mode="none"; YAMap.strategy="none"
+
+  local report={"YAMAP_PROBE 1", "world="..YAMap.worldKey,
+  "size="..W.."x"..H.." x0="..YAMap.x0.." y0="..YAMap.y0.." scale="..YAMap.scale}
+  yaReflection(wg,"worldGen",report)
+  yaReflection(wm,"wm",report)
+  if mb then yaReflection(mb,"mapBuild",report) end
+  local found=false
+  if wg then found=yaTryCandidate(wg,"worldGen",YA_TILE_METHODS,report,false) end
+  if not found and mb then found=yaTryCandidate(mb,"mapBuild",YA_TILE_METHODS,report,false) end
+  if not found and mb then found=yaTryCandidate(mb,"mapBuild",YA_OCEAN_METHODS,report,true) end
+  if not found and wm then found=yaTryCandidate(wm,"wm",YA_OCEAN_METHODS,report,true) end
+  if not found then report[#report+1]="chosen=NONE (send this file back to refine tile API)" end
+  pcall(function() CS.System.IO.File.WriteAllText(dp().."/"..YA_MAP_PROBE, table.concat(report,"\n").."\n") end)
+
+  yaMapFlush(false)
+  P("沙盒地图渐进导出: "..W.."x"..H.." mode="..YAMap.mode.." "..YAMap.strategy)
+  if not YAMap.timer then
+  YAMap.timer=true
+  pcall(function() CS.XTimerManager.Instance:AddTimer("YASandboxMap", function() pcall(yaMapStep) end, YAMap.interval, 100000) end)
+  end
 end
+
+local function yaScheduleSandboxMap()
+  if YAMap.started or YAMap.scheduled then return end
+  YAMap.scheduled=true
+  pcall(function()
+    CS.XTimerManager.Instance:AddTimer("YASandboxMapStart", function()
+      YAMap.scheduled=false
+      local showing=false
+      pcall(function() showing=(uiMgr:IsShowing(UI_Tag.MiniMapWnd)==true) end)
+      if not showing then pcall(yaSandboxMapStart) end
+    end, 3.0, 1)
+  end)
+end
+
 local function yaBuildMini(worldPts, panel)
 local mm=yaMiniMap(panel); if not mm then return nil end
 local raw={}
@@ -334118,12 +334076,12 @@ local function yaStart(panel, targetWP)
  if not host or not host.Skin then DBG("path_no_host"); return false end
  local hx,hz=host.Skin.Position.x,host.Skin.Position.z
  if (targetWP.x-hx)*(targetWP.x-hx)+(targetWP.z-hz)*(targetWP.z-hz)<4 then return false end
- -- debounce: ignore repeats within 0.35s or same target within 2s to prevent stutter
+ -- debounce: double-tap is deliberate; only block instant repeats and recent same target
  local now=rt()
- if YAPath.lastAt and (now-YAPath.lastAt)<0.35 then return false end
- if YAPath.lastTarget and YAPath.lastAt and (now-YAPath.lastAt)<2.0 then
+ if YAPath.lastAt and (now-YAPath.lastAt)<0.15 then return false end
+ if YAPath.lastTarget and YAPath.lastAt and (now-YAPath.lastAt)<1.2 then
  local dx,dz=targetWP.x-YAPath.lastTarget.x,targetWP.z-YAPath.lastTarget.z
- if dx*dx+dz*dz<2.25 then return false end
+ if dx*dx+dz*dz<1.0 then return false end
  end
  YAPath.lastAt=now; YAPath.lastTarget={x=targetWP.x,z=targetWP.z}
  local worldPts=nil
@@ -334144,7 +334102,7 @@ local function yaStart(panel, targetWP)
  local rx,rz=(last.x-targetWP.x),(last.z-targetWP.z)
  local reach=math.sqrt(rx*rx+rz*rz)
  if reach>YA_REACH_TOL then DBG(string.format("path_unreachable_far %.1f", reach)); yaResetPath(); return false end
- -- ?????????????????????????
+ -- trigger movement first; drawing failures do not block movement
  pcall(function()
  local info=CS.HeroPathfindingInfo(); info.ArriveRd=1.5; info.EndPos=targetWP
  host.State:OnHeroPathfinding(info)
@@ -334164,97 +334122,94 @@ local function yaStart(panel, targetWP)
  DBG(string.format("path_start npts=%d", #pts))
  return true
 end
--- Android/mouse detection: pure touch has no right-click, never move on tap
-local function yaDeviceInfo()
- local android=false; local mouse=true; local touch=0
- pcall(function() android=(CS.UnityEngine.Application.platform==CS.UnityEngine.RuntimePlatform.Android) end)
- pcall(function() local v=CS.UnityEngine.Input.mousePresent; if v~=nil then mouse=(v==true) end end)
- pcall(function() touch=CS.UnityEngine.Input.touchCount or 0 end)
- return {android=android, mouse=mouse, touch=touch}
+-- Quick double-tap / double-click on the map triggers pathfinding.
+-- Uses FairyGUI touch events, so it works with touch and mouse left-click; no mouse detection.
+local TAP={lastT=-1e9,x=0,y=0,downX=nil,downY=nil,moved=false}
+local function yaMapHit(panel, ip)
+  if not panel or not ip then return false end
+  local comp=panel.ui_minimap_com
+  local map=comp and comp:GetChild("mapload")
+  if map then
+    local mlp=map:GlobalToLocal(ip)
+    local mw=map.width or 0; local mh=map.height or 0
+    if mlp.x<0 or mlp.y<0 or mlp.x>mw or mlp.y>mh then return false end
+  end
+  return true
 end
-local function yaInMap(panel, sx, sy)
- local comp=panel.ui_minimap_com
- local layer0=panel.ui_layer0 or (comp and comp:GetChild("layer0"))
- local mm=yaMiniMap(panel)
- if not layer0 or not mm then return false,nil,nil end
- local ok,fx,fy=pcall(ScreenPos2FuiPosNoGC,sx,sy)
- if not ok then return false,nil,nil end
- local ip=CS.UnityEngine.Vector2(fx,fy)
- local map=comp and comp:GetChild("mapload")
- if map then
- local mlp=map:GlobalToLocal(ip)
- local mw=map.width or 0; local mh=map.height or 0
- if mlp.x<0 or mlp.y<0 or mlp.x>mw or mlp.y>mh then return false,ip,layer0 end
- end
- return true,ip,layer0
+local function yaTapWorld(panel, ip)
+  local comp=panel.ui_minimap_com
+  local layer0=panel.ui_layer0 or (comp and comp:GetChild("layer0"))
+  local mm=yaMiniMap(panel)
+  if not layer0 or not mm then return nil end
+  local lp=layer0:GlobalToLocal(ip)
+  local wp=mm:Mini2WorldPos(lp)
+  if not wp then return nil end
+  return wp
 end
-local RC={pressed=false,x=0,y=0,t=0}
-local function yaRightClickTick(panel)
- if not panel then return end
- local showing=false
- pcall(function() showing=(uiMgr:IsShowing(UI_Tag.MiniMapWnd)==true) end)
- if not showing then RC.pressed=false; return end
- if tonumber(cfgCached("autopath.ini","enabled",1))==0 then RC.pressed=false; return end
- if YAPath.device and YAPath.device.mouse==false then return end
- local down,up=false,false
- pcall(function()
- down=(CS.UnityEngine.Input.GetMouseButtonDown(1)==true)
- up=(CS.UnityEngine.Input.GetMouseButtonUp(1)==true)
- end)
- if down then
- local mp=CS.UnityEngine.Input.mousePosition
- RC.pressed=yaInMap(panel,mp.x,mp.y); RC.x=mp.x; RC.y=mp.y; RC.t=rt()
- return
- end
- if not up or not RC.pressed then return end
- RC.pressed=false
- if (rt()-RC.t)>2.0 then return end
- local mp=CS.UnityEngine.Input.mousePosition
- if math.abs(mp.x-RC.x)>12 or math.abs(mp.y-RC.y)>12 then return end
- local hit,ip,layer0=yaInMap(panel,mp.x,mp.y)
- if not hit then DBG(string.format("RC_OUT %.0f,%.0f",mp.x,mp.y)); return end
- local mm=yaMiniMap(panel)
- if not mm then return end
- local lp=layer0:GlobalToLocal(ip)
- local wp=mm:Mini2WorldPos(lp)
- if not wp then return end
- local okr=yaStart(panel, wp)
- DBG(string.format("PATHTAP_RC ok=%s wp=(%.1f,%.1f)", tostring(okr), wp.x, wp.z))
+local function yaOnTapBegin(ctx)
+  local ip=ctx and ctx.inputEvent and ctx.inputEvent.position
+  TAP.downX=ip and ip.x or nil
+  TAP.downY=ip and ip.y or nil
+  TAP.moved=false
+end
+local function yaOnTapMove(ctx)
+  if TAP.downX==nil then return end
+  local ip=ctx and ctx.inputEvent and ctx.inputEvent.position
+  if ip and (math.abs(ip.x-TAP.downX)>20 or math.abs(ip.y-TAP.downY)>20) then TAP.moved=true end
+end
+local function yaOnTapEnd(panel, ctx)
+  local moved=TAP.moved; TAP.moved=false
+  TAP.downX=nil; TAP.downY=nil
+  if moved then DBG("dbl_drag_ignored"); return end
+  local ip=ctx and ctx.inputEvent and ctx.inputEvent.position
+  if not ip then return end
+  if not yaMapHit(panel, ip) then
+    DBG(string.format("dbl_out %.0f,%.0f", ip.x, ip.y))
+    TAP.lastT=-1e9
+    return
+  end
+  local t=rt()
+  if TAP.lastT and (t-TAP.lastT)<=0.45 and math.abs(ip.x-TAP.x)<=36 and math.abs(ip.y-TAP.y)<=36 then
+    TAP.lastT=-1e9
+    local wp=yaTapWorld(panel, ip)
+    if wp then
+      local wx,wy,wz=wp.x,wp.y or 0,wp.z
+      -- defer pathfinding out of touch callback to avoid an input-frame hitch
+      pcall(function()
+        CS.XTimerManager.Instance:AddTimer("YADblPath", function()
+          pcall(function()
+            local target=CS.UnityEngine.Vector3(wx,wy,wz)
+            local okr=yaStart(panel,target)
+            DBG(string.format("PATHTAP_DBL ok=%s wp=(%.1f,%.1f)", tostring(okr), wx, wz))
+          end)
+        end, 0.02, 1)
+      end)
+    end
+    return
+  end
+  TAP.lastT=t; TAP.x=ip.x; TAP.y=ip.y
+  DBG(string.format("dbl_first %.0f,%.0f", ip.x, ip.y))
 end
 local function yaInstall(panel)
- if not panel or panel._yaP2 then return end
- if not panel.ui_minimap_com then return end
- panel._yaP2=true
- YAPath.panel=panel
- YAPath.device=yaDeviceInfo()
- P("?????? android="..tostring(YAPath.device.android).." mouse="..tostring(YAPath.device.mouse))
- if not YAPath.rcTimer then
- YAPath.rcTimer=true
- pcall(function() CS.XTimerManager.Instance:AddTimer("YARightClick", function()
- if YAPath.panel then pcall(function() yaRightClickTick(YAPath.panel) end) end
- end, 0.05, 1000000) end)
- end
- if YAPath.active and YAPath.world then
- local pts,cum=yaBuildMini(YAPath.world, panel)
- if pts then YAPath.panel=panel; YAPath.pts=pts; YAPath.cum=cum; YAPath.hideIdx=1; YAPath.lastHero=nil; yaDrawSegs(panel,pts) end
- end
- if yaBiomeOn() then
- pcall(function() yaMarksRefresh(panel) end)
- pcall(function() yaExportMap(panel) end)
- end
- if not YAMarks.timer then
- YAMarks.timer=true
- pcall(function() CS.XTimerManager.Instance:AddTimer("YAMarksRefresh", function()
- local showOK=false
- pcall(function() showOK=(uiMgr:IsShowing(UI_Tag.MiniMapWnd)==true) end)
- local on=yaBiomeOn()
- if showOK and on and YAPath.panel then pcall(function() yaMarksRefresh(YAPath.panel) end) end
- YAMarks.ecount=(YAMarks.ecount or 0)+1
- -- full map export is heavy (RenderTexture readback); reduce to 50s and only when visible/enabled
- if showOK and on and YAPath.panel and (YAMarks.ecount%10==0) then pcall(function() yaExportMap(YAPath.panel) end) end
- end, 5, 100000) end)
- end
- DBG("path2_installed")
+  if not panel or panel._yaP2 then return end
+  if not panel.ui_minimap_com then return end
+  panel._yaP2=true
+  YAPath.panel=panel
+  local comp=panel.ui_minimap_com
+  if not panel._yaDblHooked then
+    panel._yaDblHooked=true
+    pcall(function()
+      comp.onTouchBegin:Add(function(ctx) pcall(yaOnTapBegin, ctx) end)
+      comp.onTouchMove:Add(function(ctx) pcall(yaOnTapMove, ctx) end)
+      comp.onTouchEnd:Add(function(ctx) pcall(function() yaOnTapEnd(panel, ctx) end) end)
+    end)
+  end
+  P("double-tap pathfinding mounted")
+  if YAPath.active and YAPath.world then
+    local pts,cum=yaBuildMini(YAPath.world, panel)
+    if pts then YAPath.panel=panel; YAPath.pts=pts; YAPath.cum=cum; YAPath.hideIdx=1; YAPath.lastHero=nil; yaDrawSegs(panel,pts) end
+  end
+  DBG("path2_installed doubletap")
 end
 local function patchClass(cls, tag)
 if not cls or not cls.contentInit or cls._yaCI then return end
@@ -334322,6 +334277,7 @@ end
 hookAuto("UI/MainWnd/LeftTopMapWnd/LeftTopMapWndAuto","LeftTopMapWnd",function(self)
 startChargeLoop()
 pcall(yaLoadModules)
+pcall(yaScheduleSandboxMap)
 end)
 hookAuto("UI/MiniMap/MiniMapWnd/MiniMapWndAuto","MiniMapWnd",function(self)
 startChargeLoop()
@@ -334338,5 +334294,5 @@ if tries<=80 then pcall(function() CS.XTimerManager.Instance:AddTimer("YAPathBin
 end
 bind()
 end)
-P("inject v5 loaded: pathfinding + Lua modules")
+P("inject v5 loaded: charge + double-tap pathfinding + sandbox map + Lua modules")
 end
