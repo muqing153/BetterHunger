@@ -5,7 +5,7 @@
 - `ya_amulet_app/`：Android App（Compose / Kotlin），最终打包成 APK。
 - `dsdata/`：游戏 Lua 注入包构建脚本，生成 `lua_inject.ab` 并复制到 App assets。
 
-功能与逆向分析细节见 [`README_分析笔记.md`](./README_分析笔记.md)。
+当前自动填充逻辑只依赖游戏 `charge_sort` 表；旧的逆向分析文件已清理。
 
 ---
 

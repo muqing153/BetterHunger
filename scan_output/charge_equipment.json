@@ -1,0 +1,130 @@
+[
+  {
+    "name": "熔火鞭笞者",
+    "prefab": "purgatorystaff_magma",
+    "fuels": [
+      "nightmarefuel",
+      "redgem",
+      "tentaclespots"
+    ],
+    "image": "已导出"
+  },
+  {
+    "name": "流火",
+    "prefab": "purgatorystaff_meteorite",
+    "fuels": [
+      "charcoal",
+      "redgem"
+    ],
+    "image": "已导出"
+  },
+  {
+    "name": "蜂刺环刃",
+    "prefab": "sting_chakram",
+    "fuels": [
+      "stinger"
+    ],
+    "image": "已导出"
+  },
+  {
+    "name": "企鸥火箭筒",
+    "prefab": "peguin_rocket",
+    "fuels": [
+      "bird_egg",
+      "bluegem",
+      "ice"
+    ],
+    "image": "已导出"
+  },
+  {
+    "name": "凝息",
+    "prefab": "cupstaff",
+    "fuels": [
+      "green_cap",
+      "livinglog",
+      "red_cap"
+    ],
+    "image": "已导出"
+  },
+  {
+    "name": "追魂",
+    "prefab": "nightspikes",
+    "fuels": [
+      "nightmarefuel"
+    ],
+    "image": "游戏资源包缺失"
+  },
+  {
+    "name": "改造雪球机",
+    "prefab": "snowballblunderbuss",
+    "fuels": [
+      "ice"
+    ],
+    "image": "已导出"
+  },
+  {
+    "name": "轰雷",
+    "prefab": "thunderspear_2",
+    "fuels": [
+      "butterbird_powder",
+      "gears",
+      "lightninggoathorn"
+    ],
+    "image": "已导出"
+  },
+  {
+    "name": "深渊触手",
+    "prefab": "tentacleswhip",
+    "fuels": [
+      "nightmarefuel",
+      "purplegem",
+      "tentaclespots"
+    ],
+    "image": "已导出"
+  },
+  {
+    "name": "耀斑",
+    "prefab": "staff_judge",
+    "fuels": [
+      "fireflies",
+      "lightbulb",
+      "spore_medium",
+      "spore_small",
+      "spore_tall",
+      "yellowgem"
+    ],
+    "image": "游戏资源包缺失"
+  },
+  {
+    "name": "回响盾",
+    "prefab": "duelingshield",
+    "fuels": [
+      "gears",
+      "marble",
+      "thulecite",
+      "transistor"
+    ],
+    "image": "已导出"
+  },
+  {
+    "name": "冰点",
+    "prefab": "gelidspear_phantom",
+    "fuels": [
+      "bluegem",
+      "ice",
+      "walrus_tusk"
+    ],
+    "image": "模型图（UI图标缺失）"
+  },
+  {
+    "name": "光镰",
+    "prefab": "sickle_light",
+    "fuels": [
+      "fireflies",
+      "lightbulb",
+      "slurtleslime",
+      "yellowgem"
+    ],
+    "image": "已导出"
+  }
+]

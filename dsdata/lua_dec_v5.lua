@@ -333570,68 +333570,362 @@ do
     return ok and v
   end
 
-  -- ===== 护符自动充能（进世界后启动定时器）=====
-  local chargeStarted=false
-  local function startChargeLoop()
-    if chargeStarted then return end
-    chargeStarted=true
-    DBG("charge_started")
-    local PREFAB="yellowamulet"; local FUEL="nightmarefuel"; local MAXUSE=100
-    local COOLDOWN=5.0; local VERIFY=3.0; local MAXFAIL=3
-    local lastSend=0; local pending=nil; local fails=0; local disabled=false
-    local function nowT() local ok,v=pcall(function() return CS.UnityEngine.Time.time end); return ok and v or 0 end
-    local function bd() return GameApp.Instance and GameApp.Instance.GameData and GameApp.Instance.GameData.Self and GameApp.Instance.GameData.Self.BagData end
-    local function findA(b) local eq=b:GetInventory(Bag_Type.Equipbag); if eq and eq.ItemLst then for i=0,eq.ItemLst.Count-1 do local it=eq.ItemLst[i]; if it and it.Prefab==PREFAB then return it end end end end
-    local function fuels(b) local l={}; local inv=b:GetInventory(Bag_Type.Inventorybag); if inv and inv.ItemLst then for i=0,inv.ItemLst.Count-1 do local it=inv.ItemLst[i]; if it and it.Prefab==FUEL and (it.Count==nil or (tonumber(it.Count) or 1)>0) then l[#l+1]=it end end end; return l end
-    local function send1(a,fo) local ok,e=pcall(function() local r=Starve.Client_Play_Action_Req(); r.TargetObjId=a.ItemObjId; r.CondItemObjId=fo; r.ActionType=Starve.Com_Actions.Addnightmarefuel; SendNetMsg(ClientMessageID.ClientPlayActionReq,r) end); if not ok then P("send err",e) end; return ok end
-    local function scan()
-      if disabled then return end
-      pcall(function()
-        local b=bd(); if not b then return end
-        local a=findA(b); if not a then pending=nil; return end
-        local th=tonumber(cfgCached("yacharge.ini","threshold",50)) or 50
-        local cnt=tonumber(cfgCached("yacharge.ini","count",1)) or 1
-        if tonumber(cfgCached("yacharge.ini","enabled",1))==0 then return end
-        local ul=tonumber(a.UseLeft) or 0; local pct=ul/MAXUSE; local t=nowT()
-        if pending then
-          if ul>pending.before then P("充能成功",pending.before,"->",ul); pending=nil; fails=0; lastSend=t; return
-          elseif (t-pending.sentTime)<VERIFY then return
-          else fails=fails+1; pending=nil; if fails>=MAXFAIL then disabled=true; P("停用自动充能") end; return end
-        end
-        if pct>=th/100 then return end
-        if (t-lastSend)<COOLDOWN then return end
-        local fs=fuels(b); local avail=0; for _,it in ipairs(fs) do avail=avail+(tonumber(it.Count) or 1) end
-        local toAdd=math.min(cnt,avail); if toAdd<=0 then return end
-        local sent=0
-        for _,it in ipairs(fs) do local q=tonumber(it.Count) or 1; for _=1,q do if sent>=toAdd then break end; send1(a,it.ItemObjId); sent=sent+1 end; if sent>=toAdd then break end end
-        lastSend=t; pending={sentTime=t,before=ul}; P("耐久",string.format("%.0f%%",pct*100),"<",th,"发送x",sent)
-      end)
+  -- ===== 自动添加：识别所有可充能装备，仅对装备栏中的装备添加对应燃料 =====
+  local yaReadPixels32 -- forward decl, real implementation is below (map exporter)
+  local function yaInSandbox()
+    local ok=false
+    pcall(function()
+    local m=GameApp.Instance.GameData.CurLevelData.CurPlayModel
+    if m==Starve.WorldType.WorldCommon or m==Starve.WorldType.WorldPersonal then ok=true end
+    end)
+    if not ok then
+    pcall(function()
+    local cm=require("Model.CommonConditionModel")
+    if cm and cm.IsInSandbox and cm.IsInSandbox()==true then ok=true end
+    end)
     end
-    pcall(function() CS.XTimerManager.Instance:AddTimer("YAAutoCharge", function() scan() end, 1, 100000) end)
-    scan()
-    P("护符自动充能已启动")
-    -- 核心寻路自测（仅当存在 ya_pathtest.ini）
-    if fileExists("ya_pathtest.ini") then
-      pcall(function()
-        local Host=GameApp.Instance.GameData.Self.PlayerSelf
-        if Host and Host.Skin and Host.State then
-          local sp=Host.Skin.Position
-          local tgt=CS.UnityEngine.Vector3(sp.x+2.0, sp.y, sp.z)
-          local info=CS.HeroPathfindingInfo(); info.ArriveRd=1.0; info.EndPos=tgt
-          Host.State:OnHeroPathfinding(info)
-          DBG(string.format("SELFTEST_SENT start=(%.2f,%.2f) tgt=(%.2f,%.2f)",sp.x,sp.z,tgt.x,tgt.z))
-          pcall(function()
-            CS.XTimerManager.Instance:AddTimer("YAPTPoll", function()
-              pcall(function()
-                local h=GameApp.Instance.GameData.Self.PlayerSelf
-                if h and h.Skin then local p=h.Skin.Position; DBG(string.format("POS=(%.2f,%.2f)",p.x,p.z)) end
-              end)
-            end,1,10)
-          end)
-        else DBG("SELFTEST no host") end
-      end)
-    end
+    return ok
   end
+
+  local autoAddStarted=false
+    local function startAutoAddLoop()
+      if autoAddStarted then return end
+      autoAddStarted=true
+      DBG("autoadd_started")
+      local COOLDOWN=5.0; local VERIFY=8.0; local MAXFAIL=3
+      local lastEnabled=1
+      local noFuelLogged={}
+      local noDefLogged={}
+      local defLogged={}
+      local cfgAllCache={t=-1e9,v={}}
+      local targetDefsCache=nil
+      local chargeMapCache=nil
+      -- 逐件状态：以 ItemObjId 为键，覆盖装备栏中所有已装备的可充能物品（武器/护甲/护符等）
+      local ItemState={}
+      local lastEquipSig=nil
+      local globalItemModel=nil
+
+      local BONE_ALIASES={"armor_bone","armorskeleton","armor_skeleton","bonearmor","armorbone","bone_armor","armour_bone","bonearmour","armourbone","bone_armour"}
+
+      local function normPrefab(p) return tostring(p or ""):lower():gsub("[_%-]","") end
+
+      local FUEL_ACTION={}
+      pcall(function()
+        FUEL_ACTION.nightmarefuel=Starve.Com_Actions.Addnightmarefuel
+        FUEL_ACTION.burnablefuel=Starve.Com_Actions.Addburnablefuel
+        FUEL_ACTION.onemanband=Starve.Com_Actions.Addonemanbandfuel
+        FUEL_ACTION.chemicalfuel=Starve.Com_Actions.Addchemicalfuel
+        FUEL_ACTION.wormlightfuel=Starve.Com_Actions.Addwormlightfuel
+        FUEL_ACTION.rocstatuefuel=Starve.Com_Actions.Addrocstatuefuel
+        FUEL_ACTION.thunderfuel=Starve.Com_Actions.Addthunderfuel
+        FUEL_ACTION.cavefuel=Starve.Com_Actions.Addcavefuel
+        FUEL_ACTION.bloodfuel=Starve.Com_Actions.Addbloodfuel
+        FUEL_ACTION.moonfuel=Starve.Com_Actions.AddMoonFuel
+        FUEL_ACTION.petalsfuel=Starve.Com_Actions.Addpetalsfuel
+        FUEL_ACTION.usagefuel=Starve.Com_Actions.Addusagefuel
+        FUEL_ACTION.magicfuel=Starve.Com_Actions.Addmagicfuel
+      end)
+
+      local function nowT() local ok,v=pcall(function() return CS.UnityEngine.Time.time end); return ok and v or 0 end
+      local function bd() return GameApp.Instance and GameApp.Instance.GameData and GameApp.Instance.GameData.Self and GameApp.Instance.GameData.Self.BagData end
+      local function readAddCfgAll()
+        local t=rt()
+        if cfgAllCache.v and (t-cfgAllCache.t)<5.0 then return cfgAllCache.v end
+        local d=dp(); local v={}
+        local function merge(path)
+          local txt
+          if d then pcall(function() txt=CS.System.IO.File.ReadAllText(d.."/"..path) end) end
+          if txt then
+            for k,val in txt:gmatch("([%w_]+)%s*=%s*([^\r\n]+)") do
+              if v[k]==nil then v[k]=val end
+            end
+          end
+        end
+        merge("yaadd.ini"); merge("yacharge.ini")
+        cfgAllCache={t=t,v=v}
+        return v
+      end
+      local function addCfg(key,def)
+        local v=readAddCfgAll()[key]
+        if v==nil then return def end
+        return v
+      end
+      local function useLeftOf(it)
+        if not it then return nil end
+        local ok,v=pcall(function() return tonumber(it.UseLeft) end)
+        if ok then return v end
+        return nil
+      end
+      -- 已移除整栏遍历：改为按槽位读取武器/身体护甲
+      local function chargeMap()
+        if chargeMapCache~=nil then return chargeMapCache end
+        local map={}
+        pcall(function()
+          local tb=GetTableConfig(GameConfig.charge_sort)
+          for _,data in pairs(tb or {}) do
+            local fuelStr=string.gsub(tostring(data.Fuel or ""),"(\".-\"),%d+;","%1,")
+            local fuels=ChangeStringToTable(fuelStr)
+            local targets=ChangeStringToTable(tostring(data.Target or ""))
+            for _,f in pairs(fuels or {}) do
+              if type(f)=="string" and f~="" then
+                local set=map[f]
+                if not set then set={}; map[f]=set end
+                for _,t in pairs(targets or {}) do
+                  if type(t)=="string" and t~="" then set[t]=true end
+                end
+              end
+            end
+          end
+        end)
+        if next(map)~=nil then chargeMapCache=map end
+        return map
+      end
+      local function getTargetDefs()
+        if targetDefsCache~=nil then return targetDefsCache end
+        local defs={}
+        defs.yellowamulet={fuel="nightmarefuel",action=Starve.Com_Actions.Addnightmarefuel}
+        local chargeAct
+        pcall(function() chargeAct=Starve.Com_Actions.Charge end)
+        local map=chargeMap()
+        local any=false
+        for fuel,set in pairs(map) do
+          for target in pairs(set) do
+            if defs[target]==nil then
+              local act=FUEL_ACTION[fuel] or chargeAct
+              if act~=nil then
+                defs[target]={fuel=fuel,action=act}
+                any=true
+              end
+            end
+          end
+        end
+        for _,p in ipairs(BONE_ALIASES) do
+          defs[p]={fuel="nightmarefuel",action=Starve.Com_Actions.Addnightmarefuel}
+        end
+        if any then targetDefsCache=defs end
+        return defs
+      end
+      local function findDef(defs,prefab)
+        local d=defs[prefab]
+        if d~=nil then return d end
+        local n=normPrefab(prefab)
+        for k,v in pairs(defs) do
+          if normPrefab(k)==n then return v end
+        end
+        return nil
+      end
+      -- ===== 装备栏读取：遍历 Equipbag.ItemLst（与游戏 CheckBag/EquipSlot 逻辑一致）=====
+      local function globalConfig(prefab)
+        if not globalItemModel or not prefab or prefab=="" then return nil end
+        local ok,cfg=pcall(function() return globalItemModel.GetConfigByPrefab(prefab) end)
+        if ok then return cfg end
+        return nil
+      end
+      -- 列出装备栏内的所有物品（0 基 ItemLst；每项含 EquipSlot/ItemType）
+      local function listEquipItems()
+        local b=bd(); if not b then return nil end
+        local eq=b:GetInventory(Bag_Type.Equipbag); if not eq then return nil end
+        local out={}
+        local lst=eq.ItemLst
+        if lst then
+          local n=tonumber(lst.Count) or 0
+          for i=0,n-1 do
+            local it=lst[i]
+            if it and it.Prefab then out[#out+1]=it end
+          end
+        end
+        -- 回退：ItemLst 为空时按 FindItemByIndex（入参为 EquipSlot=1..3）读取
+        if #out==0 then
+          for i=1,3 do
+            local it=nil
+            pcall(function() it=eq:FindItemByIndex(i) end)
+            if it and it.Prefab then out[#out+1]=it end
+          end
+        end
+        return out
+      end
+      local function equipSignature(items)
+        local ids={}
+        if items then for _,it in ipairs(items) do ids[#ids+1]=tostring(it.ItemObjId or 0) end end
+        return table.concat(ids,",")
+      end
+      local function writeEquipProbe(items)
+        local lines={"YA_SLOTPROBE 2","equip_count="..tostring(items and #items or 0)}
+        if items then
+          for _,it in ipairs(items) do
+            local cfg=globalConfig(it.Prefab)
+            lines[#lines+1]=string.format("prefab=%s type=%s sub=%s equipSlot=%s useLeft=%s objId=%s",
+              tostring(it.Prefab),tostring(cfg and cfg.ItemType),tostring(cfg and cfg.ItemSubType),
+              tostring(it.EquipSlot),tostring(it.UseLeft),tostring(it.ItemObjId))
+          end
+        end
+        pcall(function() CS.System.IO.File.WriteAllText(dp().."/ya_slotprobe.txt", table.concat(lines,"\n").."\n") end)
+      end
+      local function collectFromBag(b,bagType,fuelPrefab,out)
+        local inv=nil
+        pcall(function() inv=b:GetInventory(bagType) end)
+        if inv and inv.ItemLst then
+          for i=0,inv.ItemLst.Count-1 do
+            local it=inv.ItemLst[i]
+            if it and it.Prefab==fuelPrefab and (it.Count==nil or (tonumber(it.Count) or 1)>0) then out[#out+1]=it end
+          end
+        end
+      end
+      -- 燃料可能放在主背包/额外包/宠物包等任意携带背包，优先用全量 GetItemList（与游戏充能面板一致）
+      local function findFuelItems(b,fuelPrefab)
+        local out={}
+        local lst=nil
+        pcall(function() lst=b:GetItemList() end)
+        if lst and lst.Count then
+          for i=0,lst.Count-1 do
+            local it=lst[i]
+            if it and it.Prefab==fuelPrefab and (it.Count==nil or (tonumber(it.Count) or 1)>0) then out[#out+1]=it end
+          end
+        end
+        if #out==0 then
+          collectFromBag(b,Bag_Type.Inventorybag,fuelPrefab,out)
+          pcall(function() collectFromBag(b,Bag_Type.Extrabag,fuelPrefab,out) end)
+          pcall(function() collectFromBag(b,Bag_Type.PetBag,fuelPrefab,out) end)
+        end
+        return out
+      end
+      local function sendDirect(target,fuelObjId,action)
+        return pcall(function()
+          local r=Starve.Client_Play_Action_Req()
+          r.TargetObjId=target.ItemObjId
+          r.CondItemObjId=fuelObjId
+          r.ActionType=action
+          SendNetMsg(ClientMessageID.ClientPlayActionReq,r)
+        end)
+      end
+      local function verifyItem(st,t,it)
+        if not st.pending then return false end
+        local ul=useLeftOf(it) or 0
+        if ul>st.pending.before then
+          P(string.format("填充成功: %s 耐久 %d%% -> %d%%",tostring(it.Prefab),st.pending.before,ul))
+          st.pending=nil; st.fails=0; st.lastSend=t
+          return true
+        elseif (t-st.pending.time)<VERIFY then
+          return true
+        else
+          st.fails=st.fails+1; st.pending=nil
+          P("填充未生效，失败累计=",st.fails)
+          if st.fails>=MAXFAIL then st.disabled=true; P("连续失败达上限，已停用该物品: "..tostring(it.Prefab)) end
+          return true
+        end
+      end
+      local function processItem(it,t)
+        local objId=tonumber(it.ItemObjId) or 0
+        local prefab=tostring(it.Prefab or "")
+        local st=ItemState[objId]
+        if not st then st={key=objId,prefab=prefab,pending=nil,fails=0,disabled=false,lastSend=0}; ItemState[objId]=st end
+        st.prefab=prefab
+        if st.disabled then return end
+        local def=findDef(getTargetDefs(),prefab)
+        if not def then
+          if not noDefLogged[prefab] then noDefLogged[prefab]=true; DBG("equip_nodef="..prefab) end
+          return
+        end
+        if not defLogged[prefab] then
+          defLogged[prefab]=true
+          DBG(string.format("equip_def=%s fuel=%s action=%s",prefab,tostring(def.fuel),tostring(def.action)))
+        end
+        local b=bd(); if not b then return end
+        local cur=it
+        pcall(function() local c=b:GetInventoryItem(objId); if c then cur=c end end)
+        if st.pending and verifyItem(st,t,cur) then return end
+        local ul=useLeftOf(cur)
+        if ul==nil then return end
+        local th=tonumber(addCfg("threshold",50)) or 50
+        if th<1 then th=1 elseif th>100 then th=100 end
+        if ul>=th then return end
+        local fs=findFuelItems(b,def.fuel)
+        if #fs==0 then
+          if not noFuelLogged[prefab] then
+            noFuelLogged[prefab]=true
+            P("自动填充: 装备 ",prefab," 未找到燃料 ",tostring(def.fuel))
+          end
+          return
+        end
+        if (t-st.lastSend)<COOLDOWN then return end
+        local cnt=tonumber(addCfg("count",1)) or 1
+        if cnt<1 then cnt=1 elseif cnt>20 then cnt=20 end
+        local avail=0
+        for _,x in ipairs(fs) do avail=avail+(tonumber(x.Count) or 1) end
+        local toAdd=math.min(cnt,avail)
+        if toAdd<=0 then return end
+        local sent=0
+        for _,x in ipairs(fs) do
+          local q=tonumber(x.Count) or 1
+          for _=1,q do
+            if sent>=toAdd then break end
+            sendDirect(cur,x.ItemObjId,def.action)
+            sent=sent+1
+          end
+          if sent>=toAdd then break end
+        end
+        st.lastSend=t
+        st.pending={time=t,before=ul}
+        P(string.format("自动填充[%s]: %s 耐久 %d%% < %d%%，燃料 %s x%d，动作 %d",
+          tostring(objId),prefab,ul,th,tostring(def.fuel),sent,def.action))
+      end
+      local function processAll()
+        pcall(function()
+          local enabled=tonumber(addCfg("enabled",1)) or 0
+          if enabled~=lastEnabled then
+            lastEnabled=enabled
+            if enabled==1 then
+              for _,st in pairs(ItemState) do st.disabled=false; st.fails=0; st.pending=nil end
+            end
+          end
+          if enabled==0 then return end
+          local items=listEquipItems(); if not items then return end
+          local sig=equipSignature(items)
+          if lastEquipSig==nil or sig~=lastEquipSig then
+            lastEquipSig=sig
+            writeEquipProbe(items)
+            DBG("equip_sig="..sig)
+          end
+          local t=nowT()
+          for _,it in ipairs(items) do processItem(it,t) end
+        end)
+      end
+      -- 事件合并：装备变更只做一次短延迟处理，避免同一帧重复扫描
+      local processScheduled=false
+      local function scheduleProcess()
+        if processScheduled then return end
+        processScheduled=true
+        local ok=pcall(function()
+          CS.XTimerManager.Instance:AddTimer("YAAutoAddTick", function()
+            processScheduled=false
+            processAll()
+          end, 0.15, 1)
+        end)
+        if not ok then processScheduled=false; processAll() end
+      end
+      local function markDirty() scheduleProcess() end
+      pcall(function()
+        AddOneNetEvent(ServerMessageID.ServerAllBagNtf, function(event)
+          local d=event and event.Data
+          if d==nil or d.Type==Bag_Type.Equipbag then markDirty() end
+        end)
+        AddOneNetEvent(ServerMessageID.ServerUnequipNtf, function(event) markDirty() end)
+        -- 装备属性变化（耐久/强化）不作为“更换”触发，避免高频唤醒；耐久阈值由兜底轮询处理
+        AddOneEvent(GameMessage.UpdateBagIncrementData, function(event) markDirty() end)
+        AddOneEvent(UI_Cmd.OnSwapItems, function(event) markDirty() end)
+        DBG("autoadd_events_bound")
+      end)
+      local scanInterval=tonumber(addCfg("scan_interval",5)) or 5
+      if scanInterval<3 then scanInterval=3 elseif scanInterval>10 then scanInterval=10 end
+      pcall(function() CS.XTimerManager.Instance:AddTimer("YAAutoAddPoll", function() processAll() end,scanInterval,100000) end)
+      processAll()
+      local initialEnabled=tonumber(addCfg("enabled",1)) or 0
+      if initialEnabled==0 then
+        P("自动填充未启用（enabled=0），注入已加载但不执行")
+      else
+        P("自动填充已启动（装备栏全部可充能物品：武器/护甲/护符；事件+兜底轮询）")
+      end
+    end
 
   local YAPath = {active=false, world=nil, panel=nil, segs=nil, pts=nil, cum=nil, timer=false, hideIdx=1, lastHero=nil}
 local YA_LINE_URL = "ui://SandBox/AdventureShopUnLockLineItem"
@@ -333644,7 +333938,8 @@ local function yaAngle(dy,dx) if math.atan2 then return math.deg(math.atan2(dy,d
 local function yaClearSegs()
 if YAPath.segs then
 for _,seg in ipairs(YAPath.segs) do
-pcall(function() seg.visible=false; seg:RemoveFromParent(); UIObjPool:ReturnObject(seg) end)
+pcall(function() seg.visible=false; seg:RemoveFromParent() end)
+pcall(function() if seg.Dispose then seg:Dispose() end end)
 end
 end
 YAPath.segs={}
@@ -333667,20 +333962,6 @@ local YAMap = {
 local YA_MAP_FILE = "ya_tiles.txt"
 local YA_MAP_PROBE = "ya_mapprobe.txt"
 
-local function yaInSandbox()
-  local ok=false
-  pcall(function()
-  local m=GameApp.Instance.GameData.CurLevelData.CurPlayModel
-  if m==Starve.WorldType.WorldCommon or m==Starve.WorldType.WorldPersonal then ok=true end
-  end)
-  if not ok then
-  pcall(function()
-  local cm=require("Model.CommonConditionModel")
-  if cm and cm.IsInSandbox and cm.IsInSandbox()==true then ok=true end
-  end)
-  end
-  return ok
-end
 
 local function yaTypeId(name)
   if name==nil then return 0 end
@@ -333970,6 +334251,28 @@ local cum={0}
 for k=2,#pts do cum[k]=cum[k-1]+yaDist(pts[k-1],pts[k]) end
 return pts,cum
 end
+-- 用 FairyGUI.GGraph 纯矢量画线（不依赖任何 UI 包资源；商店包可能未加载导致取不到线贴图）
+local function yaGraphColor(r,g,b,a)
+ local c=nil
+ pcall(function() c=CS.UnityEngine.Color(r,g,b,a) end)
+ if not c then pcall(function() c=UnityEngine.Color(r,g,b,a) end) end
+ return c
+end
+local function yaNewGraph(w,h,col)
+ local g=nil
+ pcall(function() g=FairyGUI.GGraph() end)
+ if not g then pcall(function() g=CS.FairyGUI.GGraph() end) end
+ if not g then return nil end
+ if not col then col=yaGraphColor(0.35,0.75,1.0,0.95) end
+ local ok=pcall(function()
+  g:SetSize(w,h)
+  g:DrawRect(w,h,0,col,col)
+  g.touchable=false
+ end)
+ if not ok then pcall(function() if g.Dispose then g:Dispose() end end); return nil end
+ return g
+end
+local function yaLineColor() return yaGraphColor(0.35,0.75,1.0,0.95) end
 local function yaDrawSegs(panel, pts)
 local layer=panel and panel.ui_layer0
 if not layer then DBG("path_no_layer"); return end
@@ -333981,6 +334284,7 @@ if not YAPath.segs then YAPath.segs={} end
 local need=#pts-1
 if need<0 then need=0 end
 local made=0
+local col=yaLineColor()
 for i=1,need do
 local a,b=pts[i],pts[i+1]
 local dx,dy=b.x-a.x,b.y-a.y
@@ -333988,14 +334292,15 @@ local len=math.sqrt(dx*dx+dy*dy)
 local seg=YAPath.segs[i]
 if len>=0.5 then
 if not seg then
-seg=UIObjPool:GetObject(YA_LINE_URL)
-if not seg then break end
-pcall(function() seg.touchable=false; layer:AddChild(seg) end)
+seg=yaNewGraph(len, YA_THICK, col)
+if not seg then DBG("seg_new_fail"); break end
+pcall(function() layer:AddChild(seg) end)
 YAPath.segs[i]=seg
 end
 pcall(function()
 seg.visible=true
 seg:SetSize(len, YA_THICK)
+seg:DrawRect(len, YA_THICK, 0, col, col)
 seg:SetXY(a.x, a.y)
 seg.rotation=yaAngle(dy,dx)
 end)
@@ -334034,49 +334339,100 @@ if d2<best then best=d2; prog=cum[k]+t*math.sqrt(L2) end
 end
 return prog
 end
+-- 目的地标记（借鉴 Mod 的 DestIcon；用 GGraph 画实心菱形，不依赖 UI 包）
+local function yaClearDest()
+ local m=YAPath.destMark
+ if m then
+  pcall(function() m.visible=false; m:RemoveFromParent() end)
+  pcall(function() if m.Dispose then m:Dispose() end end)
+ end
+ YAPath.destMark=nil
+end
+local function yaDrawDestMark(panel, targetWP)
+ yaClearDest()
+ pcall(function()
+  local layer=panel and panel.ui_layer0
+  local mm=yaMiniMap(panel)
+  if not layer or not mm or not targetWP then return end
+  local p=mm:WorldPos2MiniInt100(targetWP)
+  if not p then return end
+  local s=YA_THICK*2
+  local col=yaGraphColor(1.0,0.85,0.2,0.95)
+  local g=yaNewGraph(s, s, col)
+  if not g then DBG("destmark_new_fail"); return end
+  pcall(function() g:SetXY(p.x - s/2, p.y - s/2); g.rotation=45 end)
+  layer:AddChild(g)
+  YAPath.destMark=g
+ end)
+end
 local function yaEraseTick()
-if not YAPath.active or not YAPath.pts then return end
-local showOK=false
-pcall(function() showOK=(uiMgr:IsShowing(UI_Tag.MiniMapWnd)==true) end)
-if not showOK then return end
-pcall(function()
-local host=GameApp.Instance.GameData.Self.PlayerSelf
-if not host or not host.Skin then return end
-local mm=yaMiniMap(YAPath.panel); if not mm then return end
-local hp=mm:WorldPos2MiniInt100(host.Skin.Position)
-local hero={x=hp.x,y=hp.y}
-if YAPath.lastHero then
-local ddx,ddz=hero.x-YAPath.lastHero.x,hero.y-YAPath.lastHero.y
-if (ddx*ddx+ddz*ddz)<4.0 then return end
-end
-YAPath.lastHero=hero
-local prog=yaProgress(hero, YAPath.pts, YAPath.cum)
-local total=YAPath.cum[#YAPath.cum]
-local idx=YAPath.hideIdx or 1
-if idx<1 then idx=1 end
-while (idx+1)<=#YAPath.pts and YAPath.cum[idx+1]<=prog+1 do
-local seg=YAPath.segs[idx]
-if seg then seg.visible=false end
-idx=idx+1
-end
-YAPath.hideIdx=idx
-if prog>=total-2 then
-yaClearSegs(); YAPath.active=false; YAPath.pts=nil; YAPath.cum=nil; YAPath.world=nil
-DBG("path_arrived")
-end
-end)
+ if not YAPath.active or not YAPath.pts then return end
+ local showOK=false
+ pcall(function() showOK=(uiMgr:IsShowing(UI_Tag.MiniMapWnd)==true) end)
+ if not showOK then return end
+ pcall(function()
+ local host=GameApp.Instance.GameData.Self.PlayerSelf
+ if not host or not host.Skin then return end
+ local mm=yaMiniMap(YAPath.panel); if not mm then return end
+ local hp=mm:WorldPos2MiniInt100(host.Skin.Position)
+ local hero={x=hp.x,y=hp.y}
+ local prog=yaProgress(hero, YAPath.pts, YAPath.cum)
+ local total=YAPath.cum[#YAPath.cum]
+ -- 到达：清理路线与目标标记
+ if prog>=total-2 then
+ yaClearSegs(); yaClearDest()
+ YAPath.active=false; YAPath.pts=nil; YAPath.cum=nil; YAPath.world=nil
+ YAPath.hideIdx=1; YAPath.lastHero=nil; YAPath.lastProg=nil; YAPath.stall=0
+ DBG("path_arrived"); P("寻路完成")
+ return
+ end
+ -- 位置变化时更新已走过的线段
+ local moved=false
+ if YAPath.lastHero then
+ local ddx,ddz=hero.x-YAPath.lastHero.x,hero.y-YAPath.lastHero.y
+ moved=((ddx*ddx+ddz*ddz)>=4.0)
+ else
+ moved=true
+ end
+ if moved then
+ YAPath.lastHero=hero
+ local idx=YAPath.hideIdx or 1
+ if idx<1 then idx=1 end
+ while (idx+1)<=#YAPath.pts and YAPath.cum[idx+1]<=prog+1 do
+ local seg=YAPath.segs[idx]
+ if seg then seg.visible=false end
+ idx=idx+1
+ end
+ YAPath.hideIdx=idx
+ end
+ -- 停滞检测：手动移动/被挡/被打断导致长时间无进展 → 自动停止并清理
+ if YAPath.lastProg and prog<=(YAPath.lastProg+1.0) then
+ YAPath.stall=(YAPath.stall or 0)+1
+ else
+ YAPath.stall=0
+ end
+ YAPath.lastProg=prog
+ if (YAPath.stall or 0)>=8 then
+ yaClearSegs(); yaClearDest()
+ YAPath.active=false; YAPath.pts=nil; YAPath.cum=nil; YAPath.world=nil
+ YAPath.hideIdx=1; YAPath.lastHero=nil; YAPath.lastProg=nil; YAPath.stall=0
+ DBG("path_stalled_stop"); P("寻路中断")
+ return
+ end
+ end)
 end
 local function yaResetPath()
- yaClearSegs()
+ yaClearSegs(); yaClearDest()
  YAPath.active=false; YAPath.pts=nil; YAPath.cum=nil; YAPath.world=nil
- YAPath.hideIdx=1; YAPath.lastHero=nil
+ YAPath.hideIdx=1; YAPath.lastHero=nil; YAPath.lastProg=nil; YAPath.stall=0
 end
-local function yaStart(panel, targetWP)
+local function yaStart(panel, targetWP, skipDraw)
  local host=GameApp.Instance.GameData.Self.PlayerSelf
- if not host or not host.Skin then DBG("path_no_host"); return false end
+ if not host or not host.Skin then DBG("path_no_host"); P("寻路失败：未找到角色"); return false end
  local hx,hz=host.Skin.Position.x,host.Skin.Position.z
- if (targetWP.x-hx)*(targetWP.x-hx)+(targetWP.z-hz)*(targetWP.z-hz)<4 then return false end
- -- debounce: double-tap is deliberate; only block instant repeats and recent same target
+ local mx,mz=targetWP.x-hx,targetWP.z-hz
+ if (mx*mx+mz*mz)<4 then DBG("path_too_near"); return false end
+ -- debounce: 忽略瞬时重复与 1.2s 内同一目标
  local now=rt()
  if YAPath.lastAt and (now-YAPath.lastAt)<0.15 then return false end
  if YAPath.lastTarget and YAPath.lastAt and (now-YAPath.lastAt)<1.2 then
@@ -334084,11 +334440,48 @@ local function yaStart(panel, targetWP)
  if dx*dx+dz*dz<1.0 then return false end
  end
  YAPath.lastAt=now; YAPath.lastTarget={x=targetWP.x,z=targetWP.z}
+ local tgt=CS.UnityEngine.Vector3(targetWP.x,0,targetWP.z)
+ -- Movement first: never gate on path reachability. The game's own click-to-move
+ -- entry (PlayerSelf:OnPathFinding) and its state entry both handle the target.
+ local moved=false
+ pcall(function() host:OnPathFinding(tgt); moved=true end)
+ if not moved and host.State then
+ pcall(function()
+ local info=CS.HeroPathfindingInfo(); info.ArriveRd=1.5; info.EndPos=tgt
+ host.State:OnHeroPathfinding(info); moved=true
+ end)
+ end
+ if not moved then DBG("path_move_fail"); P("寻路失败：无法移动"); return false end
+ DBG(string.format("path_move wp=(%.1f,%.1f)", tgt.x, tgt.z))
+ -- 画目的地标记（到达/中断时清除）
+ YAPath.stall=0; YAPath.lastProg=nil
+ yaDrawDestMark(panel, tgt)
+ -- Safety net: if the hero has not actually started moving, force the state entry.
+ local sx,sz=hx,hz
+ pcall(function()
+ CS.XTimerManager.Instance:AddTimer("YAPathVerify", function()
+ pcall(function()
+ local h=GameApp.Instance.GameData.Self.PlayerSelf
+ if not h or not h.Skin then return end
+ local p=h.Skin.Position
+ local vx,vz=p.x-sx,p.z-sz
+ if (vx*vx+vz*vz)>1.0 then return end
+ DBG("path_verify_retry")
+ if h.State then
+ local info=CS.HeroPathfindingInfo(); info.ArriveRd=1.5; info.EndPos=tgt
+ h.State:OnHeroPathfinding(info)
+ end
+ pcall(function() h:OnPathFinding(tgt) end)
+ end)
+ end, 0.8, 1)
+ end)
+ if skipDraw then return true end
+ -- Best-effort path line on the open map; drawing failures never block movement.
  local worldPts=nil
  pcall(function()
  local wm=GameApp.Instance.LevelManager.WorldMap.WorldMapManager
  local pf=wm.PathFinding or wm.pathFinding
- local list=pf:FindPathToArea(host.Skin.Position, targetWP, 2.0)
+ local list=pf:FindPathToArea(host.Skin.Position, tgt, 2.0)
  if list and list.Count and list.Count>0 then
  worldPts={}
  for j=0,list.Count-1 do
@@ -334097,115 +334490,133 @@ local function yaStart(panel, targetWP)
  end
  end
  end)
- if not worldPts or #worldPts<1 then DBG("path_unreachable_empty"); yaResetPath(); return false end
- local last=worldPts[#worldPts]
- local rx,rz=(last.x-targetWP.x),(last.z-targetWP.z)
- local reach=math.sqrt(rx*rx+rz*rz)
- if reach>YA_REACH_TOL then DBG(string.format("path_unreachable_far %.1f", reach)); yaResetPath(); return false end
- -- trigger movement first; drawing failures do not block movement
- pcall(function()
- local info=CS.HeroPathfindingInfo(); info.ArriveRd=1.5; info.EndPos=targetWP
- host.State:OnHeroPathfinding(info)
- end)
- DBG(string.format("path_move wp=(%.1f,%.1f) reach=%.1f", targetWP.x, targetWP.z, reach))
+ if worldPts and #worldPts>=1 then
  if #worldPts<2 then table.insert(worldPts,1,host.Skin.Position) end
  local pts,cum=yaBuildMini(worldPts, panel)
- if not pts then DBG("path_build_fail"); return true end
+ if pts then
  yaClearSegs()
  YAPath.active=true; YAPath.panel=panel; YAPath.pts=pts; YAPath.cum=cum; YAPath.world=worldPts
- YAPath.hideIdx=1; YAPath.lastHero=nil
+ YAPath.hideIdx=1; YAPath.lastHero=nil; YAPath.stall=0; YAPath.lastProg=nil
  yaDrawSegs(panel, pts)
  if not YAPath.timer then
  YAPath.timer=true
  pcall(function() CS.XTimerManager.Instance:AddTimer("YAPathErase", yaEraseTick, 0.4, 100000) end)
  end
  DBG(string.format("path_start npts=%d", #pts))
+ end
+ else
+ DBG("path_draw_none"); P("无可达路径，直线前往目标")
+ -- 无寻路路径时用起终点直线生成可跟踪/可清理的路径（对应 Mod 的 DirectWalkWithNoPath）
+ local lp={host.Skin.Position, tgt}
+ local pts,cum=yaBuildMini(lp, panel)
+ if pts then
+ yaClearSegs()
+ YAPath.active=true; YAPath.panel=panel; YAPath.pts=pts; YAPath.cum=cum; YAPath.world=lp
+ YAPath.hideIdx=1; YAPath.lastHero=nil; YAPath.stall=0; YAPath.lastProg=nil
+ yaDrawSegs(panel, pts)
+ if not YAPath.timer then
+ YAPath.timer=true
+ pcall(function() CS.XTimerManager.Instance:AddTimer("YAPathErase", yaEraseTick, 0.4, 100000) end)
+ end
+ end
+ end
  return true
 end
 -- Quick double-tap / double-click on the map triggers pathfinding.
--- Uses FairyGUI touch events, so it works with touch and mouse left-click; no mouse detection.
-local TAP={lastT=-1e9,x=0,y=0,downX=nil,downY=nil,moved=false}
-local function yaMapHit(panel, ip)
-  if not panel or not ip then return false end
+-- Detected at the FairyGUI Stage layer (capture phase) so it does not depend on
+-- which inner minimap child receives the touch, nor on the mapload pivot/bounds.
+local TAP={lastT=-1e9,x=0,y=0,onMap=false,downX=0,downY=0,moved=false}
+local function yaMapCtx()
+  local ok,w=pcall(function() return uiMgr:GetWnd(UI_Tag.MiniMapWnd) end)
+  if not ok or w==nil or w==1 or not w.isShowing or w._isHiding then return nil end
+  local panel=w.ui_MinimapCom
+  if not panel then return nil end
   local comp=panel.ui_minimap_com
-  local map=comp and comp:GetChild("mapload")
-  if map then
-    local mlp=map:GlobalToLocal(ip)
-    local mw=map.width or 0; local mh=map.height or 0
-    if mlp.x<0 or mlp.y<0 or mlp.x>mw or mlp.y>mh then return false end
+  local layer0=panel.ui_layer0
+  local mm=panel.MiniMap
+  if not mm then
+    local lm=GameApp.Instance.LevelManager
+    mm=lm and lm.WorldMap and lm.WorldMap.MiniMap
   end
-  return true
+  if not comp or not layer0 or not mm then return nil end
+  return panel,comp,layer0,mm
 end
-local function yaTapWorld(panel, ip)
-  local comp=panel.ui_minimap_com
-  local layer0=panel.ui_layer0 or (comp and comp:GetChild("layer0"))
-  local mm=yaMiniMap(panel)
-  if not layer0 or not mm then return nil end
-  local lp=layer0:GlobalToLocal(ip)
-  local wp=mm:Mini2WorldPos(lp)
-  if not wp then return nil end
-  return wp
+local function yaTouchOnMap(panel, comp)
+  local ok,d=pcall(function() return Stage.inst.touchTarget end)
+  if not ok or not d then return false end
+  local ok2,g=pcall(function() return d.gOwner end)
+  if not ok2 or not g then return false end
+  local n=0
+  while g do
+    if g==comp or g==panel then return true end
+    local okp,p=pcall(function() return g.parent end)
+    if not okp then break end
+    g=p; n=n+1
+    if n>64 then break end
+  end
+  return false
 end
-local function yaOnTapBegin(ctx)
-  local ip=ctx and ctx.inputEvent and ctx.inputEvent.position
-  TAP.downX=ip and ip.x or nil
-  TAP.downY=ip and ip.y or nil
-  TAP.moved=false
-end
-local function yaOnTapMove(ctx)
-  if TAP.downX==nil then return end
-  local ip=ctx and ctx.inputEvent and ctx.inputEvent.position
-  if ip and (math.abs(ip.x-TAP.downX)>20 or math.abs(ip.y-TAP.downY)>20) then TAP.moved=true end
-end
-local function yaOnTapEnd(panel, ctx)
-  local moved=TAP.moved; TAP.moved=false
-  TAP.downX=nil; TAP.downY=nil
-  if moved then DBG("dbl_drag_ignored"); return end
+local function yaTapBegin(ctx)
   local ip=ctx and ctx.inputEvent and ctx.inputEvent.position
   if not ip then return end
-  if not yaMapHit(panel, ip) then
-    DBG(string.format("dbl_out %.0f,%.0f", ip.x, ip.y))
-    TAP.lastT=-1e9
-    return
-  end
-  local t=rt()
-  if TAP.lastT and (t-TAP.lastT)<=0.45 and math.abs(ip.x-TAP.x)<=36 and math.abs(ip.y-TAP.y)<=36 then
-    TAP.lastT=-1e9
-    local wp=yaTapWorld(panel, ip)
-    if wp then
-      local wx,wy,wz=wp.x,wp.y or 0,wp.z
-      -- defer pathfinding out of touch callback to avoid an input-frame hitch
+  TAP.downX=ip.x; TAP.downY=ip.y; TAP.moved=false; TAP.onMap=false
+  local panel,comp=yaMapCtx()
+  if not panel then return end
+  local ok,tc=pcall(function() return Stage.inst.touchCount end)
+  if ok and tc and tc>=2 then TAP.moved=true end
+  TAP.onMap=yaTouchOnMap(panel,comp)
+end
+local function yaTapMove(ctx)
+  if TAP.downX==nil then return end
+  local ip=ctx and ctx.inputEvent and ctx.inputEvent.position
+  if not ip then return end
+  if math.abs(ip.x-TAP.downX)>20 or math.abs(ip.y-TAP.downY)>20 then TAP.moved=true end
+end
+local function yaTapEnd(ctx)
+  local ip=ctx and ctx.inputEvent and ctx.inputEvent.position
+  local wasMap=TAP.onMap; local moved=TAP.moved
+  TAP.onMap=false; TAP.moved=false
+  if not ip then return end
+  if not wasMap or moved then DBG("tap_ignored"); return end
+  local panel,comp,layer0,mm=yaMapCtx()
+  if not panel or not layer0 or not mm then DBG("tap_no_ctx"); return end
+  -- 单击地图位置触发寻路（拖动/双指已在上层过滤）
+  local okl,lp=pcall(function() return layer0:GlobalToLocal(ip) end)
+  if not okl or not lp then DBG("tap_local_fail"); return end
+  local okw,wp=pcall(function() return mm:Mini2WorldPos(lp) end)
+  if not okw or not wp then DBG("tap_world_fail"); return end
+  local wx,wy,wz=wp.x,wp.y or 0,wp.z
+  DBG(string.format("PATHTAP lp=(%.0f,%.0f) wp=(%.1f,%.1f)", lp.x, lp.y, wx, wz))
+  -- defer pathfinding out of the touch callback to avoid an input-frame hitch
+  pcall(function()
+    CS.XTimerManager.Instance:AddTimer("YATapPath", function()
       pcall(function()
-        CS.XTimerManager.Instance:AddTimer("YADblPath", function()
-          pcall(function()
-            local target=CS.UnityEngine.Vector3(wx,wy,wz)
-            local okr=yaStart(panel,target)
-            DBG(string.format("PATHTAP_DBL ok=%s wp=(%.1f,%.1f)", tostring(okr), wx, wz))
-          end)
-        end, 0.02, 1)
+        local okr=yaStart(panel, CS.UnityEngine.Vector3(wx,wy,wz))
+        DBG(string.format("PATHTAP_RUN ok=%s", tostring(okr)))
       end)
-    end
-    return
-  end
-  TAP.lastT=t; TAP.x=ip.x; TAP.y=ip.y
-  DBG(string.format("dbl_first %.0f,%.0f", ip.x, ip.y))
+    end, 0.02, 1)
+  end)
+end
+local function yaHookStage()
+  if tonumber(cfgCached("autopath.ini","enabled",1))==0 then DBG("path_disabled"); return end
+  if _G._yaStageTap then return end
+  local ok=pcall(function()
+    Stage.inst.onTouchBegin:AddCapture(yaTapBegin)
+    Stage.inst.onTouchMove:AddCapture(yaTapMove)
+    Stage.inst.onTouchEnd:AddCapture(yaTapEnd)
+  end)
+  if ok then _G._yaStageTap=true; DBG("stage_tap_attached")
+  else DBG("stage_tap_fail") end
 end
 local function yaInstall(panel)
+  if tonumber(cfgCached("autopath.ini","enabled",1))==0 then return end
   if not panel or panel._yaP2 then return end
   if not panel.ui_minimap_com then return end
   panel._yaP2=true
   YAPath.panel=panel
-  local comp=panel.ui_minimap_com
-  if not panel._yaDblHooked then
-    panel._yaDblHooked=true
-    pcall(function()
-      comp.onTouchBegin:Add(function(ctx) pcall(yaOnTapBegin, ctx) end)
-      comp.onTouchMove:Add(function(ctx) pcall(yaOnTapMove, ctx) end)
-      comp.onTouchEnd:Add(function(ctx) pcall(function() yaOnTapEnd(panel, ctx) end) end)
-    end)
-  end
-  P("double-tap pathfinding mounted")
-  if YAPath.active and YAPath.world then
+  pcall(yaHookStage)
+  P("tap pathfinding mounted")
+  if YAPath.active and YAPath.world and panel.ui_layer0 then
     local pts,cum=yaBuildMini(YAPath.world, panel)
     if pts then YAPath.panel=panel; YAPath.pts=pts; YAPath.cum=cum; YAPath.hideIdx=1; YAPath.lastHero=nil; yaDrawSegs(panel,pts) end
   end
@@ -334240,10 +334651,13 @@ end
 -- ===== Imported Lua modules (App writes yamodules/*.lua + yamodules/enabled.txt) =====
 local YAMod={loaded=false}
 local function yaModEnabled(id, enabled)
-if not enabled then return true end
-local id2=string.lower(id)
-local pat="(^|,)%s*"..id2:gsub("([^%w])","%%%1").."%s*(,|$)"
-return string.find(string.lower(enabled), pat)~=nil
+if enabled==nil or tostring(enabled)=="" then return false end
+local id2=string.lower(tostring(id))
+for token in string.lower(tostring(enabled)):gmatch("[^,]+") do
+local t=token:match("^%s*(.-)%s*$")
+if t==id2 then return true end
+end
+return false
 end
 local function yaLoadModules()
 if YAMod.loaded then return end
@@ -334274,14 +334688,290 @@ end
 P("Lua modules loaded n="..tostring(n))
 end
 
+-- ===== 沙盒地图：复刻游戏地图（真实地形纹理 + 迷雾 + 玩家 + 地标）=====
+-- 游戏把 C# 渲染好的 MinimapTex(2048x2048) 贴到 mapload，再叠 MinimapFogTex 迷雾与图标。
+-- 这里把它降采样导成像素文件，App 端解析合成，尽量还原游戏地图外观。
+-- 用闭包封装，只向外暴露 yaScheduleMini 一个局部，避免占用外层局部变量额度。
+local yaScheduleMini = (function()
+  local YAMini = {
+    started=false, scheduled=false, timer=false, tick=0,
+    texW=0, texH=0, sampleW=256, sampleH=256,
+    worldKey="", readMode="none", interval=1.0, texEvery=8
+  }
+  local YA_MINI_FILE="ya_minimap.txt"
+  local YA_FOG_FILE="ya_fog.txt"
+  local YA_PLAYER_FILE="ya_player.txt"
+  local YA_ICONS_FILE="ya_icons.txt"
+  local YA_MINIPROBE="ya_miniprobe.txt"
+
+  local function yaMiniObj()
+    local lm=GameApp.Instance.LevelManager
+    return lm and lm.WorldMap and lm.WorldMap.MiniMap
+  end
+
+  -- 把任意 Texture / RenderTexture 降采样读到 sw x sh 的 Color32 数组
+  -- 路线：RenderTexture(small) <- Graphics.Blit(src) -> active -> Texture2D.ReadPixels -> GetPixels32
+  function yaReadPixels32(src, sw, sh)
+    if src==nil then return nil,"no_src" end
+    local prev
+    pcall(function() prev=CS.UnityEngine.RenderTexture.active end)
+    local small=nil
+    local okrt=pcall(function() small=CS.UnityEngine.RenderTexture(sw, sh, 0, CS.UnityEngine.RenderTextureFormat.ARGB32) end)
+    if not okrt or not small then return nil,"no_rendertexture" end
+    local okb=pcall(function() CS.UnityEngine.Graphics.Blit(src, small) end)
+    if not okb then
+      pcall(function() small:Release() end)
+      return nil,"blit_fail"
+    end
+    pcall(function() CS.UnityEngine.RenderTexture.active = small end)
+    local tex=nil
+    local okt=pcall(function() tex=CS.UnityEngine.Texture2D(sw, sh, CS.UnityEngine.TextureFormat.RGBA32, false) end)
+    if not okt or not tex then
+      pcall(function() CS.UnityEngine.RenderTexture.active = prev end)
+      pcall(function() small:Release() end)
+      return nil,"no_texture2d"
+    end
+    local okr=pcall(function() tex:ReadPixels(CS.UnityEngine.Rect(0,0,sw,sh), 0, 0) end)
+    pcall(function() tex:Apply() end)
+    pcall(function() CS.UnityEngine.RenderTexture.active = prev end)
+    pcall(function() small:Release() end)
+    if not okr then return nil,"readpixels_fail" end
+    local okp,px=pcall(function() return tex:GetPixels32() end)
+    if not okp or not px then return nil,"getpixels32_fail" end
+    return px,nil
+  end
+
+  -- 一行像素 -> RGB hex 串（做垂直翻转：Unity 纹理原点左下，App 位图原点左上）
+  local function yaPixelRow(px, sw, sh, y)
+    local srcY=sh-1-y
+    local base=srcY*sw
+    local t={}
+    for x=0,sw-1 do
+      local c=px[base+x]
+      local r,g,b=0,0,0
+      if c~=nil then pcall(function() r=tonumber(c.r) or 0; g=tonumber(c.g) or 0; b=tonumber(c.b) or 0 end) end
+      t[x+1]=string.format("%02x%02x%02x", math.floor(r), math.floor(g), math.floor(b))
+    end
+    return table.concat(t)
+  end
+
+  -- 一行像素 -> 灰度 hex 串（迷雾用）
+  local function yaPixelRowGray(px, sw, sh, y)
+    local srcY=sh-1-y
+    local base=srcY*sw
+    local t={}
+    for x=0,sw-1 do
+      local c=px[base+x]
+      local v=0
+      if c~=nil then pcall(function() v=(tonumber(c.r) or 0)+(tonumber(c.g) or 0)+(tonumber(c.b) or 0) end) end
+      v=math.floor(v/3)
+      if v<0 then v=0 elseif v>255 then v=255 end
+      t[x+1]=string.format("%02x", v)
+    end
+    return table.concat(t)
+  end
+
+  local function yaMiniHeader(kind)
+    return "H|YAMAP3|"..YAMini.texW.."|"..YAMini.texH.."|"..YAMini.sampleW.."|"..YAMini.sampleH.."|"..kind.."|1|"..YAMini.worldKey
+  end
+
+  local function yaExportTerrain(obj)
+    local tex=nil
+    pcall(function() tex=obj.MinimapTex end)
+    if not tex then return false,"no_minimaptex" end
+    local tw,th=0,0
+    pcall(function() tw=tonumber(tex.width) or 0; th=tonumber(tex.height) or 0 end)
+    if tw>0 then YAMini.texW=tw end
+    if th>0 then YAMini.texH=th end
+    local sw,sh=YAMini.sampleW,YAMini.sampleH
+    local px,err=yaReadPixels32(tex, sw, sh)
+    if not px then return false,err end
+    local lines={yaMiniHeader("terrain")}
+    for y=0,sh-1 do lines[#lines+1]="R|"..y.."|"..yaPixelRow(px,sw,sh,y) end
+    lines[#lines+1]="D|1"
+    local okw=pcall(function() CS.System.IO.File.WriteAllText(dp().."/"..YA_MINI_FILE, table.concat(lines,"\n").."\n") end)
+    return okw
+  end
+
+  local function yaExportFog(obj)
+    local tex=nil
+    pcall(function() tex=obj.MinimapFogTex end)
+    if not tex then return false,"no_fogtex" end
+    local sw,sh=YAMini.sampleW,YAMini.sampleH
+    local px,err=yaReadPixels32(tex, sw, sh)
+    if not px then return false,err end
+    local lines={yaMiniHeader("fog")}
+    for y=0,sh-1 do lines[#lines+1]="R|"..y.."|"..yaPixelRowGray(px,sw,sh,y) end
+    lines[#lines+1]="D|1"
+    local okw=pcall(function() CS.System.IO.File.WriteAllText(dp().."/"..YA_FOG_FILE, table.concat(lines,"\n").."\n") end)
+    return okw
+  end
+
+  local function yaExportPlayer(obj)
+    local host=GameApp.Instance.GameData.Self.PlayerSelf
+    if not host or not host.Skin then return end
+    local pos=host.Skin.Position
+    local mx,my=0,0
+    pcall(function() local p=obj:WorldPos2MiniInt100(pos); mx=p.x; my=p.y end)
+    local ims=0
+    pcall(function() ims=tonumber(obj.MinimapImgScale) or 0 end)
+    local line=string.format("PX|%.1f|%.1f|%.1f|%.1f|%d|%d|%d|%d|%.4f",
+      tonumber(pos.x) or 0, tonumber(pos.z) or 0, tonumber(mx) or 0, tonumber(my) or 0,
+      YAMini.texW, YAMini.texH, YAMini.sampleW, YAMini.sampleH, ims or 0)
+    pcall(function() CS.System.IO.File.WriteAllText(dp().."/"..YA_PLAYER_FILE, line.."\n") end)
+  end
+
+  local function yaExportIcons(obj)
+    local list=nil
+    pcall(function() list=obj.MiniMapIconList end)
+    if not list then return end
+    local n=0
+    pcall(function() n=tonumber(list.Length) or 0 end)
+    if n==0 then pcall(function() n=tonumber(list.Count) or 0 end) end
+    local lines={}
+    for i=0,n-1 do
+      local d=nil
+      pcall(function() d=list[i] end)
+      if d~=nil then
+        local ty,name,mxp,myp="?", "", 0, 0
+        pcall(function() ty=d.type; if ty==nil then ty=d.Type end end)
+        pcall(function() name=d.iconName; if name==nil then name=d.IconName end end)
+        pcall(function() local p=obj:WorldPos2MiniInt100(d.pos); mxp=p.x; myp=p.y end)
+        if name~=nil or ty~=nil then
+          lines[#lines+1]=string.format("I|%s|%s|%.1f|%.1f", tostring(ty), tostring(name or ""), tonumber(mxp) or 0, tonumber(myp) or 0)
+        end
+      end
+    end
+    pcall(function() CS.System.IO.File.WriteAllText(dp().."/"..YA_ICONS_FILE, table.concat(lines,"\n")..(n>0 and "\n" or "")) end)
+  end
+
+  local function yaMiniProbe(obj)
+    local report={"YAMINI_PROBE 1","world="..tostring(YAMini.worldKey)}
+    pcall(function() if yaReflection then yaReflection(obj,"MiniMap",report) end end)
+    pcall(function()
+      local tex=obj.MinimapTex
+      if tex~=nil then
+        local tn="?"
+        pcall(function() local t=tex:GetType(); tn=tostring(t.Name) end)
+        local w,h=0,0
+        pcall(function() w=tex.width; h=tex.height end)
+        report[#report+1]="MinimapTex.type="..tn.." size="..tostring(w).."x"..tostring(h)
+      else
+        report[#report+1]="MinimapTex=NIL"
+      end
+    end)
+    pcall(function()
+      local ft=obj.MinimapFogTex
+      if ft~=nil then
+        local w,h=0,0
+        pcall(function() w=ft.width; h=ft.height end)
+        report[#report+1]="MinimapFogTex size="..tostring(w).."x"..tostring(h)
+      else
+        report[#report+1]="MinimapFogTex=NIL"
+      end
+    end)
+    pcall(function()
+      local tex=obj.MinimapTex
+      local px,err=yaReadPixels32(tex, YAMini.sampleW, YAMini.sampleH)
+      if px then
+        local c0=px[0]
+        local r,g,b=0,0,0
+        pcall(function() r=tonumber(c0.r) or 0; g=tonumber(c0.g) or 0; b=tonumber(c0.b) or 0 end)
+        report[#report+1]="readpixels=OK sample="..YAMini.sampleW.."x"..YAMini.sampleH.." px0="..math.floor(r)..","..math.floor(g)..","..math.floor(b)
+        YAMini.readMode="ok"
+      else
+        report[#report+1]="readpixels=FAIL err="..tostring(err)
+        YAMini.readMode="fail:"..tostring(err)
+      end
+    end)
+    pcall(function()
+      local host=GameApp.Instance.GameData.Self.PlayerSelf
+      if host and host.Skin then
+        local pos=host.Skin.Position
+        local ok1,p1=pcall(function() return obj:WorldPos2MiniInt100(pos) end)
+        local ok2,p2=pcall(function() return obj:WorldPos2Mini(pos) end)
+        local s100="?"
+        if ok1 and p1 then s100=string.format("%.1f,%.1f", tonumber(p1.x) or 0, tonumber(p1.y) or 0) end
+        local sm="?"
+        if ok2 and p2 then sm=string.format("%.1f,%.1f", tonumber(p2.x) or 0, tonumber(p2.y) or 0) end
+        report[#report+1]=string.format("calib world=(%.1f,%.1f) mini100=(%s) mini=(%s)",
+          tonumber(pos.x) or 0, tonumber(pos.z) or 0, s100, sm)
+      end
+    end)
+    local sc="?"
+    pcall(function() sc=tostring(obj:GetScale()) end)
+    report[#report+1]="GetScale="..tostring(sc)
+    pcall(function() CS.System.IO.File.WriteAllText(dp().."/"..YA_MINIPROBE, table.concat(report,"\n").."\n") end)
+  end
+
+  local function yaMiniStart()
+    if YAMini.started then return end
+    if not yaInSandbox() then return end
+    if tonumber(cfgCached("yamap.ini","enabled",1))==0 then return end
+    local obj=yaMiniObj()
+    if not obj then return end
+    YAMini.interval=tonumber(cfgCached("yamap.ini","interval",1.0)) or 1.0
+    if YAMini.interval<1.0 then YAMini.interval=1.0 end
+    local wt="?"
+    pcall(function() wt=tostring(GameApp.Instance.GameData.CurLevelData.CurPlayModel) end)
+    YAMini.worldKey=wt
+    YAMini.started=true
+    YAMini.tick=0
+    pcall(function() yaMiniProbe(obj) end)
+    pcall(function() yaExportTerrain(obj) end)
+    pcall(function() yaExportFog(obj) end)
+    pcall(function() yaExportPlayer(obj) end)
+    pcall(function() yaExportIcons(obj) end)
+    P("沙盒地图(复刻)启动: "..tostring(YAMini.readMode).." tex="..YAMini.texW.."x"..YAMini.texH)
+    if not YAMini.timer then
+      YAMini.timer=true
+      pcall(function()
+        CS.XTimerManager.Instance:AddTimer("YAMiniTick", function() pcall(yaMiniStep) end, YAMini.interval, 100000)
+      end)
+    end
+  end
+
+  local function yaMiniStep()
+    if not YAMini.started then return end
+    if not yaInSandbox() then return end
+    if tonumber(cfgCached("yamap.ini","enabled",1))==0 then return end
+    local obj=yaMiniObj()
+    if not obj then return end
+    YAMini.tick=YAMini.tick+1
+    pcall(function() yaExportPlayer(obj) end)
+    pcall(function() yaExportIcons(obj) end)
+    if (YAMini.tick % math.max(1,YAMini.texEvery))==0 then
+      pcall(function() yaExportTerrain(obj) end)
+      pcall(function() yaExportFog(obj) end)
+    end
+  end
+
+  return function()
+    if YAMini.started or YAMini.scheduled then return end
+    YAMini.scheduled=true
+    pcall(function()
+      CS.XTimerManager.Instance:AddTimer("YAMiniStart", function()
+        YAMini.scheduled=false
+        local showing=false
+        pcall(function() showing=(uiMgr:IsShowing(UI_Tag.MiniMapWnd)==true) end)
+        if not showing then pcall(yaMiniStart) end
+      end, 4.0, 1)
+    end)
+  end
+end)()
+
 hookAuto("UI/MainWnd/LeftTopMapWnd/LeftTopMapWndAuto","LeftTopMapWnd",function(self)
-startChargeLoop()
+startAutoAddLoop()
 pcall(yaLoadModules)
 pcall(yaScheduleSandboxMap)
+pcall(yaScheduleMini)
+pcall(yaHookStage)
 end)
 hookAuto("UI/MiniMap/MiniMapWnd/MiniMapWndAuto","MiniMapWnd",function(self)
-startChargeLoop()
+startAutoAddLoop()
 pcall(yaLoadModules)
+pcall(yaScheduleMini)
+pcall(yaHookStage)
 local tries=0
 local function bind()
 local c=self.ui_MinimapCom
@@ -334294,5 +334984,11 @@ if tries<=80 then pcall(function() CS.XTimerManager.Instance:AddTimer("YAPathBin
 end
 bind()
 end)
-P("inject v5 loaded: charge + double-tap pathfinding + sandbox map + Lua modules")
+pcall(function()
+  CS.XTimerManager.Instance:AddTimer("YAAutoAddBoot",function() pcall(startAutoAddLoop) end,3,1)
+end)
+pcall(function()
+  CS.XTimerManager.Instance:AddTimer("YALoadModulesBoot",function() pcall(yaLoadModules) end,3,1)
+end)
+P("inject v5 loaded: auto-add + double-tap pathfinding + sandbox map + Lua modules")
 end
