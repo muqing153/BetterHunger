@@ -11,8 +11,9 @@ import sys
 import UnityPy
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-TEMP = r"C:\Users\19669\AppData\Local\Temp\dsdata"
-base = HERE if os.path.exists(os.path.join(HERE, "lua_dec.lua")) else TEMP
+base = HERE
+if not os.path.exists(os.path.join(base, "lua_dec.lua")):
+    sys.exit("未找到 %s/lua_dec.lua，请在 dsdata 目录下执行构建" % base)
 
 snippet = sys.argv[1] if len(sys.argv) > 1 else os.path.join(base, "v5_full_snippet.lua")
 tag = sys.argv[2] if len(sys.argv) > 2 else "v5"
