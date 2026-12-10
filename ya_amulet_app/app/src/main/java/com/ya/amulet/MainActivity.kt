@@ -817,7 +817,7 @@ fun AutoAddModule(store: SettingsStore, onMessage: (String) -> Unit, modifier: M
                             onValueChangeFinished = { store.save(); push() },
                             valueRange = 1f..20f, steps = 18
                         )
-                        Text("实际数量还受背包存量和 5 秒冷却限制", style = MaterialTheme.typography.bodySmall)
+                        Text("低于阈值会持续补加：每次最多该数量，耐久未达标则继续添加，直到达标或燃料不足", style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
@@ -826,7 +826,7 @@ fun AutoAddModule(store: SettingsStore, onMessage: (String) -> Unit, modifier: M
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("重要说明", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Text(
-                            "仅处理装备栏武器槽与身体护甲槽；燃料从背包读取；装备更换时即时检测，另有 5 秒兜底轮询；耐久低于阈值自动填充；启停或更新注入后需重启游戏。",
+                            "仅处理装备栏武器槽与身体护甲槽；燃料从背包读取；装备更换时即时检测，另有 5 秒兜底轮询；耐久低于阈值自动填充，若补加后仍低于阈值会持续补加直到达标或燃料不足；启停或更新注入后需重启游戏。",
                             style = MaterialTheme.typography.bodySmall
                         )
                         Text("点击装备查看可添加的充能物资", style = MaterialTheme.typography.bodySmall)

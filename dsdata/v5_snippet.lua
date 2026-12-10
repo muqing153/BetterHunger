@@ -83,7 +83,8 @@ do
       if autoAddStarted then return end
       autoAddStarted=true
       DBG("autoadd_started")
-      local COOLDOWN=5.0; local VERIFY=8.0; local MAXFAIL=3
+      -- COOLDOWN:发送防抖(秒)；VERIFY:耐久同步观测窗口(秒)；MAXFAIL:连续无进展暂停阈值
+      local COOLDOWN=1.0; local VERIFY=8.0; local MAXFAIL=3
       local lastEnabled=1
       local noFuelLogged={}
       local noDefLogged={}
@@ -174,25 +175,33 @@ do
       local function getTargetDefs()
         if targetDefsCache~=nil then return targetDefsCache end
         local defs={}
-        defs.yellowamulet={fuel="nightmarefuel",action=Starve.Com_Actions.Addnightmarefuel}
         local chargeAct
         pcall(function() chargeAct=Starve.Com_Actions.Charge end)
         local map=chargeMap()
         local any=false
         for fuel,set in pairs(map) do
-          for target in pairs(set) do
-            if defs[target]==nil then
-              local act=FUEL_ACTION[fuel] or chargeAct
-              if act~=nil then
-                defs[target]={fuel=fuel,action=act}
-                any=true
-              end
+          local act=FUEL_ACTION[fuel] or chargeAct
+          if act~=nil then
+            for target in pairs(set) do
+              local d=defs[target]
+              if d==nil then d={fuels={}}; defs[target]=d end
+              d.fuels[fuel]=act
+              any=true
             end
           end
         end
+        -- 骨头盔甲/骨类别名：噩梦燃料
         for _,p in ipairs(BONE_ALIASES) do
-          defs[p]={fuel="nightmarefuel",action=Starve.Com_Actions.Addnightmarefuel}
+          local d=defs[p]
+          if d==nil then d={fuels={}}; defs[p]=d end
+          d.fuels["nightmarefuel"]=Starve.Com_Actions.Addnightmarefuel
+          any=true
         end
+        -- 魔光护符：噩梦燃料
+        local d=defs.yellowamulet
+        if d==nil then d={fuels={}}; defs.yellowamulet=d end
+        d.fuels["nightmarefuel"]=Starve.Com_Actions.Addnightmarefuel
+        any=true
         if any then targetDefsCache=defs end
         return defs
       end
@@ -281,6 +290,12 @@ do
         return out
       end
       local function sendDirect(target,fuelObjId,action)
+        if action==192 then
+          local ok=pcall(function()
+            GameApp.Instance.UnitManager.Self:DoCanBeBagAction(target.ItemObjId,fuelObjId,192)
+          end)
+          if ok then return true end
+        end
         return pcall(function()
           local r=Starve.Client_Play_Action_Req()
           r.TargetObjId=target.ItemObjId
@@ -289,37 +304,54 @@ do
           SendNetMsg(ClientMessageID.ClientPlayActionReq,r)
         end)
       end
+      -- 持续补加：耐久有上升即视为“有进展”，本轮继续交给 processItem 判断是否仍低于阈值；
+      -- 仅在耐久同步观测窗口内跳过，避免重复发送；连续多次无进展才暂停该物品，避免无效燃料死循环。
       local function verifyItem(st,t,it)
         if not st.pending then return false end
         local ul=useLeftOf(it) or 0
         if ul>st.pending.before then
-          P(string.format("填充成功: %s 耐久 %d%% -> %d%%",tostring(it.Prefab),st.pending.before,ul))
-          st.pending=nil; st.fails=0; st.lastSend=t
-          return true
+          P(string.format("填充进展: %s 耐久 %d%% -> %d%%",tostring(it.Prefab),st.pending.before,ul))
+          st.pending=nil; st.fails=0; st.noProgress=0
+          return false
         elseif (t-st.pending.time)<VERIFY then
           return true
         else
-          st.fails=st.fails+1; st.pending=nil
-          P("填充未生效，失败累计=",st.fails)
-          if st.fails>=MAXFAIL then st.disabled=true; P("连续失败达上限，已停用该物品: "..tostring(it.Prefab)) end
-          return true
+          st.noProgress=(st.noProgress or 0)+1; st.pending=nil
+          P("填充无进展，累计=",st.noProgress)
+          if st.noProgress>=MAXFAIL then
+            st.disabled=true; P("连续无进展达上限，已暂停该物品: "..tostring(it.Prefab)); return true
+          end
+          return false
         end
       end
       local function processItem(it,t)
         local objId=tonumber(it.ItemObjId) or 0
         local prefab=tostring(it.Prefab or "")
         local st=ItemState[objId]
-        if not st then st={key=objId,prefab=prefab,pending=nil,fails=0,disabled=false,lastSend=0}; ItemState[objId]=st end
+        if not st then
+          st={key=objId,prefab=prefab,pending=nil,fails=0,noProgress=0,disabled=false,lastSend=0}
+          ItemState[objId]=st
+        end
         st.prefab=prefab
         if st.disabled then return end
         local def=findDef(getTargetDefs(),prefab)
+        local fuels=nil
+        if def then
+          fuels=def.fuels
+          if not fuels then
+            fuels={}
+            if def.fuel then fuels[def.fuel]=def.action end
+          end
+        end
         if not def then
           if not noDefLogged[prefab] then noDefLogged[prefab]=true; DBG("equip_nodef="..prefab) end
           return
         end
         if not defLogged[prefab] then
           defLogged[prefab]=true
-          DBG(string.format("equip_def=%s fuel=%s action=%s",prefab,tostring(def.fuel),tostring(def.action)))
+          local cl={}
+          for f,a in pairs(fuels or {}) do cl[#cl+1]=tostring(f).."="..tostring(a) end
+          DBG("equip_def="..prefab.." fuels="..table.concat(cl,","))
         end
         local b=bd(); if not b then return end
         local cur=it
@@ -330,7 +362,11 @@ do
         local th=tonumber(addCfg("threshold",50)) or 50
         if th<1 then th=1 elseif th>100 then th=100 end
         if ul>=th then return end
-        local fs=findFuelItems(b,def.fuel)
+        local chosenFuel=nil; local chosenAct=nil; local fs={}
+        for f,a in pairs(fuels) do
+          local got=findFuelItems(b,f)
+          if #got>0 then chosenFuel=f; chosenAct=a; fs=got; break end
+        end
         if #fs==0 then
           if not noFuelLogged[prefab] then
             noFuelLogged[prefab]=true
@@ -350,7 +386,7 @@ do
           local q=tonumber(x.Count) or 1
           for _=1,q do
             if sent>=toAdd then break end
-            sendDirect(cur,x.ItemObjId,def.action)
+            sendDirect(cur,x.ItemObjId,chosenAct)
             sent=sent+1
           end
           if sent>=toAdd then break end
@@ -358,7 +394,7 @@ do
         st.lastSend=t
         st.pending={time=t,before=ul}
         P(string.format("自动填充[%s]: %s 耐久 %d%% < %d%%，燃料 %s x%d，动作 %d",
-          tostring(objId),prefab,ul,th,tostring(def.fuel),sent,def.action))
+          tostring(objId),prefab,ul,th,tostring(chosenFuel),sent,chosenAct))
       end
       local function processAll()
         pcall(function()
@@ -366,7 +402,7 @@ do
           if enabled~=lastEnabled then
             lastEnabled=enabled
             if enabled==1 then
-              for _,st in pairs(ItemState) do st.disabled=false; st.fails=0; st.pending=nil end
+              for _,st in pairs(ItemState) do st.disabled=false; st.fails=0; st.noProgress=0; st.pending=nil end
             end
           end
           if enabled==0 then return end
