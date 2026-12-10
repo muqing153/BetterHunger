@@ -90,19 +90,14 @@ D:\jihuang\ya_amulet_app\app\build\outputs\apk\release\app-release-unsigned.apk
 python -m pip install UnityPy==1.25.4
 ```
 
-### 4.2 生成 snippet
+### 4.2 维护版 snippet
 
-`v5_snippet.lua` 是当前维护版本；`transform_v5.py` 会把它复制为构建脚本使用的 `v5_full_snippet.lua`：
-
-```powershell
-cd D:\jihuang
-python dsdata\transform_v5.py
-```
+`dsdata/v5_snippet.lua` 是当前维护版本，`build_ab.py` 直接读取它，无需额外生成步骤。
 
 ### 4.3 编译并打包 lua.ab
 
 ```powershell
-python dsdata\build_ab.py dsdata\v5_full_snippet.lua v5
+python dsdata\build_ab.py dsdata\v5_snippet.lua v5
 ```
 
 产物：
@@ -151,8 +146,7 @@ D:\AndroidSDK\platform-tools\adb.exe install -r .\app\build\outputs\apk\debug\ap
 
 # 重建 Lua 注入包
 cd D:\jihuang
-python dsdata\transform_v5.py
-python dsdata\build_ab.py dsdata\v5_full_snippet.lua v5
+python dsdata\build_ab.py dsdata\v5_snippet.lua v5
 Copy-Item -LiteralPath .\dsdata\out_v5\lua.ab `
   -Destination .\ya_amulet_app\app\src\main\assets\lua_inject.ab -Force
 ```

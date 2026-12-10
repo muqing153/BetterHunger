@@ -2,7 +2,7 @@
 """Build an injected lua.ab from lua_dec.lua + a Lua snippet.
 
 Usage: python build_ab.py [snippet.lua] [tag]
-Defaults: v5_full_snippet.lua / v5
+Defaults: v5_snippet.lua / v5
 Paths are resolved relative to this script (with the old temp dir as fallback).
 """
 import os
@@ -15,7 +15,7 @@ base = HERE
 if not os.path.exists(os.path.join(base, "lua_dec.lua")):
     sys.exit("未找到 %s/lua_dec.lua，请在 dsdata 目录下执行构建" % base)
 
-snippet = sys.argv[1] if len(sys.argv) > 1 else os.path.join(base, "v5_full_snippet.lua")
+snippet = sys.argv[1] if len(sys.argv) > 1 else os.path.join(base, "v5_snippet.lua")
 tag = sys.argv[2] if len(sys.argv) > 2 else "v5"
 
 base_lua = open(os.path.join(base, "lua_dec.lua"), "rb").read()
