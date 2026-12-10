@@ -1,0 +1,20 @@
+# Android / Gradle 构建与本地配置
+ya_amulet_app/.gradle/
+ya_amulet_app/build/
+ya_amulet_app/app/build/
+ya_amulet_app/local.properties
+ya_amulet_app/.idea/
+*.iml
+*.hprof
+
+# Lua 注入包构建产物（可由 dsdata 脚本重建）
+dsdata/lua_dec_*.lua
+dsdata/*.luac
+dsdata/out_*/
+dsdata/v5_full_snippet.lua
+dsdata/lua53/t.*
+dsdata/lua53/t.luac
+
+# 分析导出 / 调试残留
+scan_output/
+ui.xml

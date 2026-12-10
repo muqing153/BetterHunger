@@ -1,7 +1,0 @@
-com.ya.amulet.app-pngs-0 D:\jihuang\ya_amulet_app\app\build\generated\res\pngs\debug
-com.ya.amulet.app-updated_navigation_xml-1 D:\jihuang\ya_amulet_app\app\build\generated\updated_navigation_xml\debug
-com.ya.amulet.app-packageDebugResources-2 D:\jihuang\ya_amulet_app\app\build\intermediates\incremental\debug\packageDebugResources\merged.dir
-com.ya.amulet.app-packageDebugResources-3 D:\jihuang\ya_amulet_app\app\build\intermediates\incremental\debug\packageDebugResources\stripped.dir
-com.ya.amulet.app-debug-4 D:\jihuang\ya_amulet_app\app\build\intermediates\merged_res\debug\mergeDebugResources
-com.ya.amulet.app-debug-5 D:\jihuang\ya_amulet_app\app\src\debug\res
-com.ya.amulet.app-main-6 D:\jihuang\ya_amulet_app\app\src\main\res
