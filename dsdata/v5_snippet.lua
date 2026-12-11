@@ -289,10 +289,19 @@ do
         end
         return out
       end
+      -- 发送门控：仅在真正的游戏世界（沙盒/个人世界）内、且未打开聊天/求助频道时发送。
+      -- 频道/组队/主城/加入别人世界等联机界面一律不发，避免持续发包干扰“加入”按钮与加入请求。
+      local function canAutoAddNow()
+        if not yaInSandbox() then return false end
+        local ok,showing=pcall(function() return uiMgr:IsShowing(UI_Tag.ChatWnd) end)
+        if ok and showing==true then return false end
+        return true
+      end
       local function sendDirect(target,fuelObjId,action)
         if action==192 then
+          -- DoCanBeBagAction(itemId, beItemId, action)：itemId=燃料(被使用)，beItemId=装备(作用目标)
           local ok=pcall(function()
-            GameApp.Instance.UnitManager.Self:DoCanBeBagAction(target.ItemObjId,fuelObjId,192)
+            GameApp.Instance.UnitManager.Self:DoCanBeBagAction(fuelObjId,target.ItemObjId,192)
           end)
           if ok then return true end
         end
@@ -406,6 +415,7 @@ do
             end
           end
           if enabled==0 then return end
+          if not canAutoAddNow() then return end
           local items=listEquipItems(); if not items then return end
           local sig=equipSignature(items)
           if lastEquipSig==nil or sig~=lastEquipSig then
@@ -1518,4 +1528,5 @@ pcall(function()
   CS.XTimerManager.Instance:AddTimer("YALoadModulesBoot",function() pcall(yaLoadModules) end,3,1)
 end)
 P("inject v5 loaded: auto-add + double-tap pathfinding + sandbox map + Lua modules")
+
 end

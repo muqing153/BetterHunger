@@ -1,0 +1,1 @@
+-- base-only build: no injection snippet (control experiment)
